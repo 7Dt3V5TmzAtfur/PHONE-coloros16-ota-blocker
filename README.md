@@ -50,8 +50,7 @@
 │   ├── 05-重启后快速恢复root.md
 │   ├── shark-issue-draft.md
 │   └── offsets-pyc110-sm4850.conf             ← 自制的 SM4850 内核 profile（可复用）
-└── ota_backup/
-    └── OTA.apk                                ← 系统更新组件备份（防丢失）
+└──（OTA.apk 已移出仓库——APK 位于 /system_ext 分区不会丢失，恢复用 su -c pm enable）
 ```
 
 ## OTA.apk 备份
