@@ -98,10 +98,15 @@ LSPrivilege（LSPosed，模块化内核提权 App）支持免编译导入 profil
 
 ## 后续可行的攻坚方向
 
-1. **向 Shark 作者提 issue**（Gitee puci1/Shark / GitHub Yunnijian/Shark-Releases）请求 SM4850/A7 Pro Max 适配，或索取 `PYB110_CHASE_MS` 等参数的 SM4850 调优值
-2. **无线调试 + Shizuku 手机内服务**（不依赖 PC 会话存活），走 Shark App 自身的一键越狱（作者针对支持机型调优过的完整编排）
-3. **获取 PYC110 A.18 官方全量 OTA**（大侠阿木云盘等镜像站收录 OPPO 全量包），用 `lsprivilege-extract` 从 boot.img 生成精确 profile（可验证/修正 kernel_phys_load 等几何值）后重试 LSPrivilege
-4. 关注 LSPrivilege / ghostlock-oneplus 仓库的 SM4850 支持动态（LSPrivilege 偏移表每日更新）
+1. **向 Shark 作者提 issue**（Gitee puci1/Shark / GitHub Yunnijian/Shark-Releases）请求 SM4850/A7 Pro Max 适配，或索取 `PYB110_CHASE_MS` 等参数的 SM4850 调优值——issue 草稿已备好：[shark-issue-draft.md](shark-issue-draft.md)
+2. **获取 PYC110 A.18 官方全量 OTA**（大侠阿木云盘等镜像站收录 OPPO 全量包），用 `lsprivilege-extract` 从 boot.img 生成精确 profile（可验证/修正 kernel_phys_load 等几何值）后重试 LSPrivilege
+3. 关注 LSPrivilege / ghostlock-oneplus 仓库的 SM4850 支持动态（LSPrivilege 偏移表每日更新）
+
+## 已排除的死路（后续不必再试）
+
+- **Shizuku 手机内服务**：`app_process` 从 shell 启动第三方 CLASSPATH 时在 `AndroidRuntime::startReg → register_com_android_internal_os_ApplicationSharedMemory → FindClass` 处 `AssertNoPendingException → abort`（SIGABRT，logcat crash 缓冲有完整栈）——**ColorOS 16.1 对 shell 域拉起任意 app_process 做了运行时注册限制**，Shizuku server 无法在本机以 adb 方式存活；"通过无线调试启动"同样是 app_process 路径，预期同样被拦
+- 系统安装器不注册 APK 的 `ACTION_VIEW` 过滤器（唯一注册者是 Termux），APK 安装入口只能经文件管理器分发
+- 文件管理器「安装包」扫描器不收录 shell `cp` 进 Download 的文件（自带索引库），需走「全部文件 → Download → 点 APK」路径
 
 ## 风险与注意事项
 
