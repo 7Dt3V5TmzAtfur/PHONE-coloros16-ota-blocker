@@ -8,7 +8,7 @@
 |---|---|---|
 | 01 | [屏蔽系统升级提醒（免 root · adb 方案）](docs/01-屏蔽系统升级提醒-免root-adb.md) | ColorOS 16 把 OTA 组件列为 protected package，老教程全失效；本文用休眠 + 后台限制 + 状态重置三层组合拳绕过，并给出 root 硬禁用路线 |
 | 02 | [应用安装器：免检测与免更新提醒](docs/02-应用安装器-免检测与免更新提醒.md) | 定位安装检测/更新提醒/版本弹窗三个提示的真实来源，能关的关（软件商店后台限制），关不掉的用 `adb install` 彻底绕过 |
-| 03 | [临时 root 实录（KernelSU LKM）](docs/03-临时root-ColorOS16-实录.md) | ColorOS 17 的一键越狱套件跨版本在 16.1 上实测有效：Shizuku + 竞态 payload 加载 KernelSU 内核模块，含半成功状态的判定与处置 |
+| 03 | [临时 root 攻坚实录（SM4850）](docs/03-临时root-ColorOS16-实录.md) | Shark 链（98260）5/5 命中内核 uid=0 但 ColorOS 凭据回滚器夺走窗口；LSPrivilege 链在 SM4850 不可用；含自制 profile 方法与后续攻坚方向 |
 
 ## 实测设备
 

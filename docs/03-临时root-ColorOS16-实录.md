@@ -1,100 +1,74 @@
-# 临时 root 实录：ColorOS 16.1 上用"一键越狱"套件获得 KernelSU LKM root
+# 临时 root 实录：ColorOS 16.1（SM4850）上的内核提权攻坚
 
-> 实测机型：OPPO PYC110（OPPO A7 Pro Max 5G）· Android 16 · ColorOS V16.1.0 · 内核 6.12.58-android16
-> 记录日期：2026-11-28 · **状态：漏洞已验证生效，完整流程可复现**
+> 实测机型：OPPO PYC110（OPPO A7 Pro Max 5G）· Android 16 · ColorOS V16.1.0 · 内核 6.12.58-android16-6-g7704a1ae279b-ab15213644-4k
+> 记录日期：2026-11-28 · **最终状态：内核级 root 时刻已验证（uid=0 命中 5 次），可持续的可用 root（su 可执行）尚未达成**
 
-## 结论先行
+## 结论先行（诚实版）
 
-一套标注"ColorOS 17"的第三方临时 root 套件（Shizuku + 竞态漏洞 payload + KernelSU），**在 ColorOS 16.1.0 上实测有效**——KernelSU 管理器已显示内核模块"工作中 <LKM>"。竞态型利用单次成功率非 100%，出现"半成功"状态（内核模块已加载、但 su 未挂载）时，按套件说明重启后重新提权即可。
+1. **内核漏洞对本机有效**：Shark-Moto（CVE-2026-98260）的 6.12.58 链在本机 5/5 次命中 uid=0（`context=u:r:shell:s0` 的 fake-cred root 子进程稳定出现）。
+2. **ColorOS 内核在主动回滚凭据**：root 子进程的 uid=0 会在数秒内被内核翻回 euid=2000（工具的 `cred-refix` 阶段就是在和这个回滚器赛跑），有效窗口从未与 late-load 的执行时机重合。
+3. **两条公开链、20+ 次攻击、约 15 次 panic**：Shark 链（98260）能命中 root 但收尾阶段打不开；LSPrivilege（43499）在本机 pre-root 阶段即失败或 panic（10 次：2 panic + 8 静默失败）。
+4. **根因判断**：所有公开支持 6.12.58-android16-6 的机型全是 SM8750（骁龙 8 Elite），**SM4850（骁龙 7s Gen 3）不在任何支持列表**——GKI 内核镜像相同（uname 一致），但竞态利用的内存/SLUB 行为因 SoC 而异。
 
-![KernelSU 工作中 LKM](images/ksu-lkm-working.png)
+## 关键纠正：管理器"工作中 <LKM>"是假象
 
-## 套件构成（实际包名对照）
+初版实录误判：KernelSU 管理器显示"工作中 \<LKM\> 版本：32525-**null**"。深挖后确认：
 
-| 文件 | 设备上的包名 | 角色 |
+- `-null` = 内核侧版本未知 = **模块从未真正加载**（魔改管理器的乐观占位显示）；
+- 第三方套件的 payload 内嵌画像为 `google/frankel` 与 `google/blazer`（Pixel Android 17 指纹），`TARGET_PROFILE_GATE_FAIL fingerprint=OPPO/PYC110/...`——**payload 是 Pixel 专用，OPPO 指纹永远过不了门禁**；
+- 套件 late-load 脚本硬编码 `grep "me.weishu.kernelsu"`（官方管理器包名），装的是 `com.qiuyu.ksu` 时 `NO_KSUD; exit 3`——包名不匹配 bug。
+
+**判定 root 是否真到手，唯一标准：`adb shell su -c id` 返回 `uid=0`**，管理器界面状态不作数。
+
+## 有效情报：Shark-Moto 与 PYB110 环境变量
+
+Shark-Moto（`com.shark.kty`，CVE-2026-98260）内置按 uname 精确匹配的利用链，`libk61258x.so` 内含我们内核的完整标识（`g7704a1ae279b` + `ab15213644`）。它读取的配置键（从 dex/二进制字符串提取）：
+
+| 环境变量 | 值 | 作用 |
 |---|---|---|
-| 一键越狱终版.apk | `com.codex.rootapp` | 提权主体：写 payload → 触发竞态 → ksud late-load |
-| KernelSU.zip（管理器） | `com.qiuyu.ksu` v3.2.5 | root 授权管理、显示内核模块状态 |
-| Shizuku.zip | `moe.shizuku.privileged.api` | 以 shell(uid 2000) 身份运行 payload 的通道 |
-| hail.apk | （备用工具） | 应用冻结器，非必需 |
+| `PYB110_MANAGER` / `PYB110_MANAGER_PKG` | `com.qiuyu.ksu` | 根管理器包名 |
+| `PYB110_KSUD` | 管理器 `lib/arm64/libksud.so` 绝对路径 | late-load 守护 |
+| `PYB110_LATE_LOAD` | `1` | 启用一次性 late-load |
+| `PYB110_KMI` | `android16-6.12` | 内核模块接口 |
+| `PYB110_FILES_DIR` / `TMPDIR` / `HOME` | `/data/local/tmp` | 工作目录 |
+| `PYB110_DISABLE_ANTIROOT` | `1` | 停用 riskdetect 反 root 服务 |
+| `PYB110_CHASE_MS` | 毫秒 | refix 追逐时限（默认约 18s 后放弃） |
+| `CONTROLLED_MAX_ATTEMPTS` / `CONTROLLED_RACE_BATCH` | 整数 | 竞态轮次/批次调优 |
 
-## 原理一句话
-
-一键越狱 App 借助 Shizuku 拿到 shell(uid 2000) 权限 → 把 `payload` 写入 `/data/local/tmp/` 并执行 → 利用竞态型漏洞获得内核级 root(uid 0) → 加载 KernelSU 内核模块（LKM 模式，**不刷内核、不改 boot 分区**）→ `ksud` 完成用户态收尾（挂载 su）→ 之后可按应用粒度授权 root。
-
-## 前置条件清单
-
-1. 开发者模式 + USB 调试（本文所有 adb 操作的前提）
-2. 安装 KSU 管理器（**只安装，不要刷写内核镜像**）
-3. 安装 Shizuku 并激活——有电脑时可以跳过"无线调试激活"，直接：
+二进制是 PIE 可执行文件，可从 App 的 `nativeLibraryDir` 原地直跑（uid 2000 = 与 Shizuku 等价）：
 
 ```bash
-adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh
+adb shell 'export PYB110_MANAGER=com.qiuyu.ksu PYB110_MANAGER_PKG=com.qiuyu.ksu \
+  PYB110_KSUD="<管理器>/lib/arm64/libksud.so" PYB110_LATE_LOAD=1 PYB110_KMI=android16-6.12 \
+  PYB110_FILES_DIR=/data/local/tmp PYB110_DISABLE_ANTIROOT=1 TMPDIR=/data/local/tmp HOME=/data/local/tmp; \
+  cd /data/local/tmp; <nativeLibraryDir>/libk61258x.so'
 ```
 
-4. ColorOS 开发者选项中的 **"Disable system optimization"（禁止权限监控/禁止系统优化）**：中文界面可能不显示，将系统语言切到英文在开发者选项中找到并开启，再切回中文。若你的版本找不到此开关，先直接尝试提权（实测 16.1 上漏洞本身不依赖它命中）
-5. 将一键越狱 APK 安装到手机——建议直接用 adb 装以跳过安装器检测与版本弹窗：
+命中时的日志特征：`[child] woke uid=0 euid=2000` → `cred-refix` → `uid=0(root) ... ROOT_SHELL_OK`。**成功标准仍是 `su -c id` 返回 uid=0**。
 
-```bash
-adb install -r -d 一键越狱终版.apk
-```
+## LSPrivilege 分支：profile 可以自制，链路不兼容
 
-## 提权步骤
+LSPrivilege（LSPosed，模块化内核提权 App）支持免编译导入 profile。本机内核的 profile 可从 ghostlock-oneplus 源码的 `src/devices/findx9ultra/offsets.h` 转换（Find X9 Ultra 与本机跑同一 GKI 内核 build，内核偏移通用；`STRUCT_OFFSETS_6_12` 宏的 task_struct 值与 LSPrivilege 内置 6.12.38 profile 逐一吻合，映射关系已验证）。填好的 offsets.conf 经 App「高级选项 → 参数配置 → 加载配置 → 导入 offsets.conf (v2)」导入后，App 状态变为「受支持 配置已就绪」——**字段校验全过**。但执行 10 次（含 UI 自动重试循环）无一命中：2 次 6 秒内 panic，8 次静默失败。futex-PI 链（CVE-2026-43499）在 SM4850 上不可用。
 
-1. 打开一键越狱 App → 点「检查 Shizuku」→ 弹窗授权 → 状态栏应输出 `Shizuku 已连接 (uid=2000)`（若 uid 非 2000，停下检查）
-2. 点「开始提权」→ 保持屏幕常亮，等日志滚动
-3. App 自动执行：写 payload → 启动 → 检测 root 子进程 → `ksud late-load`，最多自动重试 3 次
-4. **成功标志**：日志出现
+## 已知限制与排障备忘
 
-```
-[+] 成功：已获得 root（uid=0）。
-su -c id => uid=0(root) gid=0(root) context=u:r:ksu:s0
-```
+- **不要相信管理器界面**；一切以 `/sys/module/kernelsu/initstate` 与 `su -c id` 为准
+- **UI 自动化坐标系坑**：screencap PNG 是原生 1272x2772，对话中渲染为 910x2000（缩放 1.397/1.386），`input tap` 必须用原生坐标
+- **uiautomator dump 在本 ROM 恒为空**（76 字节空层级），只能靠截目测坐标
+- **后台重试循环是双刃剑**：循环攻击导致 panic→重启风暴，WiFi adb 反复掉线一度被误判为 USB 故障；停止循环后手机自愈
+- 手机 WiFi 在 2.4GHz 11n（RSSI -64），PC→手机 ping 丢包 66%，WiFi adb 时好时坏；USB 链路也存在周期性重协商（"USB 用于"弹窗）
+- `lsprivilege` CLI 要求已安装管理器在其搜索列表内（me.weishu.kernelsu / com.sukisu.ultra / com.resukisu.resukisu / org.bakasu.bakasu / com.kowx712.supermanager）
 
-## 验证 root 是否到手
+## 后续可行的攻坚方向
 
-```bash
-adb shell su -c id
-# uid=0(root) gid=0(root) context=u:r:ksu:s0  → 完整临时 root 生效
-
-# 交叉验证：KernelSU 管理器首页应显示「工作中 <LKM>」
-```
-
-⚠️ **排查经验**：不要只看管理器状态就下结论。实测曾出现"半成功"——管理器显示"工作中 <LKM>"（内核模块已加载），但 `adb shell su` 报 `not found`、`/data/adb/ksu/bin/` 存在却无 su 挂载、无 ksud 进程。这说明 payload 加载了模块但用户态收尾未完成。判定 root 真正可用，**以 `su -c id` 返回 uid=0 为准**。
-
-## 半成功怎么办
-
-按套件说明处置，不要不重启连续反复跑：
-
-1. 重启手机（LKM 模块仅存在于内存，重启即卸载，回到无 root 原厂状态）
-2. 重新激活 Shizuku（重启后 Shizuku 会停止，需重新执行激活命令）
-3. 重新打开一键越狱 → 开始提权，等待成功日志
-4. 竞态利用可能需要数次尝试
-
-## 拿到 root 后的第一个用途：OTA 硬屏蔽
-
-临时 root 是竞态窗口期的资源，到手后优先做**持久化**的事——禁用系统更新组件（禁用状态写入 `packages.xml`，**重启后 root 消失，禁用依然保持**）：
-
-```bash
-adb shell su -c 'pm disable-user com.oplus.ota'
-adb shell su -c 'pm disable-user com.oplus.romupdate'
-
-# 复核（判定只信这一步）
-adb shell pm list packages -d | grep -E 'oplus.ota|romupdate'
-# 两个包出现在 disabled 列表 = 真禁用成功
-```
-
-完成后，[免 root 三层方案](01-屏蔽系统升级提醒-免root-adb.md)中的休眠/后台限制可以保留作双保险，系统更新从此被硬性关闭。
-
-## 恢复 / 管理
-
-- 取消禁用：root 下 `su -c 'pm enable com.oplus.ota'`
-- 撤销某应用 root：KernelSU 管理器 → 超级用户
-- 彻底回到原厂状态：重启（临时 root 与模块加载全部消失，BL 未解锁、未改任何分区）
+1. **向 Shark 作者提 issue**（Gitee puci1/Shark / GitHub Yunnijian/Shark-Releases）请求 SM4850/A7 Pro Max 适配，或索取 `PYB110_CHASE_MS` 等参数的 SM4850 调优值
+2. **无线调试 + Shizuku 手机内服务**（不依赖 PC 会话存活），走 Shark App 自身的一键越狱（作者针对支持机型调优过的完整编排）
+3. **获取 PYC110 A.18 官方全量 OTA**（大侠阿木云盘等镜像站收录 OPPO 全量包），用 `lsprivilege-extract` 从 boot.img 生成精确 profile（可验证/修正 kernel_phys_load 等几何值）后重试 LSPrivilege
+4. 关注 LSPrivilege / ghostlock-oneplus 仓库的 SM4850 支持动态（LSPrivilege 偏移表每日更新）
 
 ## 风险与注意事项
 
-- payload 为来源不明的第三方二进制，**以 root 身份运行**——支付/银行类应用敏感的设备请自行权衡，或先做好数据备份
-- root 后只给明确需要的对象授权（如 shell），管理器里弹出的陌生授权请求一律拒绝
-- 竞态失败一般无害（重启恢复），但避免无休止重试
+- payload 为来源不明的第三方二进制，以 root 身份运行；支付类应用敏感的设备自行权衡
+- 每次攻击都有内核 panic 风险（实测约 60-70%），panic 不丢数据但会中断使用；避免在关键写入时攻击
+- 竞态失败后按"重启 → 重新攻击"节奏进行；连续 panic 后让手机静置几分钟再继续
 - 本文档仅记录在本人自有设备上的技术实验过程
