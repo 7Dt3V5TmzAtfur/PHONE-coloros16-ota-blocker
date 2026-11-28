@@ -10,6 +10,43 @@
 3. **两条公开链、20+ 次攻击、约 15 次 panic**：Shark 链（98260）能命中 root 但收尾阶段打不开；LSPrivilege（43499）在本机 pre-root 阶段即失败或 panic（10 次：2 panic + 8 静默失败）。
 4. **根因判断**：所有公开支持 6.12.58-android16-6 的机型全是 SM8750（骁龙 8 Elite），**SM4850（骁龙 7s Gen 3）不在任何支持列表**——GKI 内核镜像相同（uname 一致），但竞态利用的内存/SLUB 行为因 SoC 而异。
 
+## 前置准备与软件清单
+
+| 软件 | 包名 | 来源 | 用途 |
+|---|---|---|---|
+| Shark-Moto v2.6.26 | `com.shark.kty` | [Gitee puci1/Shark](https://gitee.com/puci1/Shark/releases)（GitHub Yunnijian/Shark-Releases 镜像） | 利用链本体（libk61258x.so 随 App 安装） |
+| KernelSU 官方管理器 v3.3.1 | `me.weishu.kernelsu` | [tiann/KernelSU releases](https://github.com/tiann/KernelSU/releases) | 提供 libksud.so（late-load 守护） |
+| LSPrivilege pre-release | `org.lsposed.lsprivilege` | [LSPosed/LSPrivilege releases](https://github.com/LSPosed/LSPrivilege/releases) | 备用链（futex-PI） |
+| Shizuku | `moe.shizuku.privileged.api` | [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | 可选，App 编排通道 |
+| 一键越狱套件 | `com.codex.rootapp` 等 | 用户提供（见仓库 `ColorOS17一键临时root/`） | 对照实验 |
+
+手机前置：开发者模式 + USB 调试。所有 APK 均建议 `adb install -r -d` 安装（绕过安装器检测与版本弹窗，见[应用安装器文档](02-应用安装器-免检测与免更新提醒.md)）。
+
+## 连接稳定性（USB 抖动与 WiFi adb）
+
+本机 USB 链路会周期性重协商（ColorOS 弹出「USB 用于」对话框），长时间命令易被截断。对策：
+
+1. USB 窗口期内切 WiFi adb：`adb tcpip 5555 && adb connect <手机IP>:5555`——之后所有命令走网络，不受 USB 抖动影响
+2. **重启会重置 tcpip 模式**，每次重启后需重做；切换前确认手机 WiFi 已关联（`adb shell ip addr show wlan0`）且 PC 能 ping 通手机
+3. 本机 WiFi 在 2.4GHz 11n（RSSI 约 -64），PC↔手机 ping 有丢包；`adb connect` 超时（10060）多为 adbd 尚在重启，间隔 3 秒重试 `adb connect` 即可；仍失败则在手机端 `svc wifi disable; svc wifi enable` 强制重新关联
+4. 攻击运行期间 adb 掉线**不影响攻击本身**（App 编排的攻击在手机端独立进行）；恢复连接后先查 `/sys/module/kernelsu/initstate`
+5. 屏幕锁定时先唤醒：`input keyevent 224`（唤醒）+ `input swipe 540 2200 540 800`（上滑解锁）
+
+## UI 精确触点（LSPrivilege 导入 profile，1272x2772 原生坐标）
+
+profile 先推送：`adb push offsets.conf /sdcard/Download/`。App 内依次（`input tap`，坐标为设备原生像素；**注意截屏 PNG 与对话渲染图存在 1.397/1.386 缩放比，坐标必须按原生分辨率计算**）：
+
+1. 主页「高级选项」→ (629, 2400)
+2. 「参数配置」→ (629, 1061)
+3. 「加载配置」→ (629, 888)
+4. 「导入 offsets.conf（v2）」→ (629, 707)
+5. 系统文件选择器：「文件」标签 (734, 287) → 「下载」(349, 1881) → 选中 offsets.conf (249, 901) → 「添加」(1062, 2524)
+6. 如提示「已存在偏移数据」→「覆盖」(888, 2545) → 结果弹窗「关闭」(629, 2518)
+7. 已保存配置详情 →「加载此配置」(629, 1082)，卡片显示「已加载」
+8. 返回主页，状态应为「受支持 配置已就绪」，底部「执行」按钮变亮 → 点击 (629, 2713)
+
+本 ROM 的 `uiautomator dump` 恒为空层级（76 字节），无法用元素定位，只能按上述截屏坐标操作。
+
 ## 关键纠正：管理器"工作中 <LKM>"是假象
 
 初版实录误判：KernelSU 管理器显示"工作中 \<LKM\> 版本：32525-**null**"。深挖后确认：

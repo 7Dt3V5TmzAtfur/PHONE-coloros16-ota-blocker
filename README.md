@@ -22,14 +22,28 @@
 
 ## 仓库结构
 
+## 环境与软件清单
+
+**PC 端**：[Android platform-tools](https://developer.android.com/tools/releases/platform-tools)（adb）。Windows + Git Bash 用户的两个坑见文末"通用经验"。
+
+**手机端前置**：开发者模式 + USB 调试（设置 → 关于本机 → 版本信息 → 连点版本号 → 开发者选项开启 USB 调试）。
+
+| 文档 | 需要安装 | 来源 |
+|---|---|---|
+| 01 / 02 | 无（纯 adb 命令） | — |
+| 03 | Shark-Moto v2.6.26（`com.shark.kty`） | [Gitee puci1/Shark](https://gitee.com/puci1/Shark/releases) |
+| 03 | KernelSU 官方管理器 v3.3.1（`me.weishu.kernelsu`） | [GitHub tiann/KernelSU releases](https://github.com/tiann/KernelSU/releases) |
+| 03 | LSPrivilege pre-release（`org.lsposed.lsprivilege`） | [GitHub LSPosed/LSPrivilege releases](https://github.com/LSPosed/LSPrivilege/releases) |
+| 03 | Shizuku（可选） | [GitHub RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) |
+| 03 | 一键越狱套件（对照实验用） | 仓库内 `ColorOS17一键临时root/` |
+
 ```
 ├── README.md                                  ← 本索引
 ├── docs/
 │   ├── 01-屏蔽系统升级提醒-免root-adb.md
 │   ├── 02-应用安装器-免检测与免更新提醒.md
 │   ├── 03-临时root-ColorOS16-实录.md
-│   └── images/
-│       └── ksu-lkm-working.png                ← KernelSU "工作中 <LKM>" 实拍
+│   └── offsets-pyc110-sm4850.conf             ← 自制的 SM4850 内核 profile（可复用）
 └── ota_backup/
     └── OTA.apk                                ← 系统更新组件备份（防丢失）
 ```

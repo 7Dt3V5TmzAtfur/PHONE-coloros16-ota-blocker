@@ -2,6 +2,7 @@
 
 > 实测机型：OPPO PYC110（国行）· Android 16 · ColorOS V16.1.0
 > 目标：屏蔽"发现新版本"通知、设置图标红点、后台版本检查，且 **不需要 root**
+> 前提：手机已开启开发者模式与 USB 调试，PC 已安装 [platform-tools](https://developer.android.com/tools/releases/platform-tools)（含 adb）并能 `adb devices` 识别设备
 
 ## 背景
 
@@ -96,7 +97,6 @@ MSYS_NO_PATHCONV=1 adb pull /system_ext/app/OTA/OTA.apk ./ota_backup/OTA.apk
 > 还原方式（APK 丢失或 `install-existing` 失效时）：`adb install ota_backup/OTA.apk`
 
 ```bash
-
 # 三层防御
 adb shell cmd appops set com.oplus.ota RUN_ANY_IN_BACKGROUND deny
 adb shell cmd appops set com.oplus.romupdate RUN_ANY_IN_BACKGROUND deny
