@@ -6,9 +6,9 @@
 tmp/
 temp/
 
-# 设备快照/截图（如后续排查时生成）
+# 设备快照/截图（文档配图除外）
 *.png
-!docs/*.png
+!docs/images/*.png
 
 # OS 生成文件
 .DS_Store
