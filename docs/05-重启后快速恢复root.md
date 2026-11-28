@@ -7,7 +7,7 @@
 
 | 项 | 重启后 | 说明 |
 |---|---|---|
-| **28 项硬禁用包**（OTA/广告/监控） | ✅ **保持** | `pm list packages -d` 实测仍为 28——packages.xml 持久化，与 root 无关 |
+| **29 项硬禁用包**（OTA/广告/监控） | ✅ **保持** | `pm list packages -d` 实测仍为 28——packages.xml 持久化，与 root 无关 |
 | KernelSU 模块（越狱模式 LKM） | ❌ 消失 | LKM 只在内存中，重启即卸载——需要重新攻击 |
 | Shark Shell 服务 | ❌ 消失 | start.sh 启动的 shell 进程随重启终止——需要重新激活 |
 | 无线调试开关 | ❌ 重置为关 | `adb_wifi_enabled=0` 实测——无 PC 路线需先重开 |
@@ -43,7 +43,7 @@ adb shell su -c id
 
 ```bash
 # OTA 硬禁用复核（正常情况无需重做——重启后已保持）
-adb shell pm list packages -d | grep -cE .    # 应仍为 28
+adb shell pm list packages -d | grep -cE .    # 应仍为 29
 # 如需重新执行任何 root 级操作（见文档 01/04 的 root 级章节），趁窗口完成
 ```
 
@@ -61,5 +61,5 @@ adb shell pm list packages -d | grep -cE .    # 应仍为 28
 | T+0s | 重启后首条命令：`start.sh` → `started`，shark_shell 进程出现 |
 | T+15s | Shark App 启动 → 状态已是「Shark Shell 已授权」 |
 | T+25s | 点「一键越狱」 |
-| T+40s | `su -c id` → **uid=0(root) context=u:r:ksu:s0** ✅；28 项禁用复核无损 ✅ |
+| T+40s | `su -c id` → **uid=0(root) context=u:r:ksu:s0** ✅；29 项禁用复核无损 ✅ |
 | KernelSU 管理器 | 自动拉起，显示「工作中 [越狱模式] 32680-5 LKM」SELinux enforcing |
