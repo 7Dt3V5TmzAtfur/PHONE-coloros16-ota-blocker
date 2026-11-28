@@ -27,6 +27,9 @@
 - 是否有针对 SM4850 的 `CONTROLLED_*` / `PYB110_CHASE_MS` 调优建议值？
 - 若需要 kallsyms / boot.img 以便适配，可以提供（locked BL 下 /proc/kallsyms 对 shell 不可读，需要指导采集方式）
 
+**适配材料已备好**：本机同 build 的 boot.img（含嵌入式 kallsyms，可用 tools/kallsyms 直接提取）已上传 Release：
+https://github.com/7Dt3V5TmzAtfur/PHONE-coloros16-ota-blocker/releases/tag/pyc110-fw-a18
+
 **同内核参照**：Find X9 Ultra（SM8750）同 build 在社区已成功——SM4850 与其 GKI 内核镜像相同，但竞态的内存行为不同，疑似需要 SM4850 专属校准。
 
 ---

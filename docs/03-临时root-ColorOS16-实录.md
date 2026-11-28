@@ -168,7 +168,7 @@ LSPrivilege（LSPosed，模块化内核提权 App）支持免编译导入 profil
 
 1. **向 Shark 作者提 issue**（Gitee puci1/Shark / GitHub Yunnijian/Shark-Releases）请求 SM4850/A7 Pro Max 适配，或索取 `PYB110_CHASE_MS` 等参数的 SM4850 调优值——issue 草稿已备好：[shark-issue-draft.md](shark-issue-draft.md)
 2. **获取 PYC110 A.18 官方全量 OTA**（大侠阿木云盘等镜像站收录 OPPO 全量包），用 `lsprivilege-extract` 从 boot.img 生成精确 profile（可验证/修正 kernel_phys_load 等几何值）后重试 LSPrivilege
-3. **获取 A.18 boot.img 生成精确 profile**（消除 kernel_phys_load 猜测值）。固件源调研结论（2026-11-28）：NeedROM 有 [PYC110 页](https://www.needrom.com/download/oppo-a7-pro-max-5g-pyc110/) 但仅收录 16.0.9.411 且需注册登录；[大侠阿木](https://yun.daxiaamu.com/OPPO_Roms/OPPO%20A7%20Pro%20Max) 有 A.28/A.34 夸克网盘包（内核较新，非本机当前 build）——**A.18 全量包尚未见于公开镜像**，可尝试 OPPO OTA 服务器完整包查询或注册 NeedROM 下载 411 包（内核 build 若与本机一致即可用 `lsprivilege-extract` 提取）
+3. **获取 A.18 boot.img 生成精确 profile**（消除 kernel_phys_load 猜测值）。固件源调研结论（2026-11-28）：NeedROM 有 [PYC110 页](https://www.needrom.com/download/oppo-a7-pro-max-5g-pyc110/) 但仅收录 16.0.9.411 且需注册登录；[大侠阿木](https://yun.daxiaamu.com/OPPO_Roms/OPPO%20A7%20Pro%20Max) 有 A.28/A.34 夸克网盘包（内核较新，非本机当前 build）——**A.18 全量包尚未见于公开镜像**，可尝试 OPPO OTA 服务器完整包查询或注册 NeedROM 下载 411 包（内核 build 若与本机一致即可用 `lsprivilege-extract` 提取）。**本机 411 包的 boot.img 已提取并上传 GitHub Release**：<https://github.com/7Dt3V5TmzAtfur/PHONE-coloros16-ota-blocker/releases/tag/pyc110-fw-a18>（96MB，release 字段已验证与本机运行内核逐字符一致）
 4. 关注 LSPrivilege / ghostlock-oneplus 仓库的 SM4850 支持动态（LSPrivilege 偏移表每日更新）
 
 ## 已排除的死路（后续不必再试）
