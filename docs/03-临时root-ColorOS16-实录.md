@@ -3,6 +3,58 @@
 > 实测机型：OPPO PYC110（OPPO A7 Pro Max 5G）· Android 16 · ColorOS V16.1.0 · 内核 6.12.58-android16-6-g7704a1ae279b-ab15213644-4k
 > 记录日期：2026-11-28 · **最终状态：内核级 root 时刻已验证（uid=0 命中 5 次），可持续的可用 root（su 可执行）尚未达成**
 
+## 完整流水线：从 NeedROM 注册到 root（含固件校验）
+
+### 第 1 步：注册 NeedROM 并找对设备页
+
+- 注册 [needrom.com](https://www.needrom.com) 账号（免费）
+- **正确的设备页**：<https://www.needrom.com/download/oppo-a7-pro-max-5g-pyc110/>（PYC110 domestic，CN01，SM4850）→ 包 `PYC110domestic_11_16.0.9.411(CN01)_2026080400430000`
+- ⚠️ **辨析易混淆页**：`oppo-a7-pro-5g-cph2931` 是全球版 A7 Pro（无 Max），SoC 为**联发科 MT6835（天玑 6360 MAX）**，与本机的高通 SM4850 完全不同——**勿下**（其 boot.img 对高通 GKI 漏洞利用毫无价值）
+
+### 第 2 步：下载固件包（8.1GB RAR）
+
+RAR 内是完整线刷结构，**`IMAGESoot.img`（96MB GKI 内核镜像）直接可提取**，无需解 payload.bin：
+
+```bash
+mkdir -p C:/Users/x/Downloads/pyc110_fw
+7z e Oppo-A7-Pro-Max-5G-PYC110.rar -oC:/Users/x/Downloads/pyc110_fw "IMAGESoot.img" -y
+```
+
+### 第 3 步：lsprivilege-extract 校验内核（关键闸门）
+
+```bash
+lsprivilege-extract.exe boot.img --analysis
+```
+
+**必须核对**：`release` 与手机 `uname -r` **逐字符一致**（本机实测：`6.12.58-android16-6-g7704a1ae279b-ab15213644-4k` ✅，411 包沿用了 409 的内核 build）；`CVE-2026-43499 primitive present` ✅；路由候选 available。校验通过 = profile 几何与本机内核零猜测。
+
+`--format conf --out pyc110.conf` 可生成 App 可导入的 profile（本机 task_struct/符号偏移与 findx9ultra 表互相印证）。**注意**：三条路由的布局启发式在本内核上均未完整推导（select_stack 的 pselect 启发式失败 / tcp_zerocopy 的 compact_waiter 未验证 / multicast 全空）——**实际 root 未使用 profile**，走的是下一步的 Shark App 编排；profile 的价值 = 内核匹配闸门 + 为未来 LSPrivilege 适配备用。
+
+### 第 4 步：Shizuku 手机内服务（无线调试）
+
+开发者选项 → 无线调试 → 开启（子页显示 IP:端口）。Shizuku App 内：若已配对设备列表出现 shizuku 则直接「通过无线调试启动」→ **Shizuku 正在运行**（手机内服务，不依赖 PC 会话）。
+
+### 第 5 步：激活 Shark Shell 并一键越狱
+
+1. Shark App（com.shark.kty v2.6.26）主页 →「有线 ADB」→ 弹窗给出激活命令 → PC 执行：
+   `adb shell sh /storage/emulated/0/Android/data/com.shark.kty/files/start.sh` → 输出 `started`，`ps` 可见 `shark_shell`（uid shell）
+2. force-stop Shark App 再启动 → 状态「**Shark Shell 已授权 可尝试越狱**」→ 点 **「一键越狱」**
+3. App 编排：preflight → 98260 UAF → cred 子进程用 **me.weishu.kernelsu 官方管理器的 libksud.so** 做 ksud late-load → 通用 LKM 加载 → 自动拉起 KernelSU 管理器显示 **「工作中 [越狱模式] 32680-5 LKM」**，SELinux 保持 enforcing
+4. 验证：`adb shell su -c id` → `uid=0(root) ... context=u:r:ksu:s0`
+
+> ⚠️ **此前 8 连败的根因**：late-load 的 ksud 发现逻辑用硬编码管理器列表（me.weishu.kernelsu / com.sukisu.ultra / com.resukisu.resukisu / org.bakasu.bakasu）——装 com.qiuyu.ksu（不在列表）时 late-load 被静默跳过。**装官方 KernelSU 管理器是必要条件**。
+
+### 第 6 步：root 窗口内的持久化硬禁用
+
+```bash
+su -c "pm disable-user com.oplus.ota com.oplus.romupdate com.opos.ads com.heytap.pictorial com.nearme.instant.platform"
+pm list packages -d | grep -cE .   # 复核禁用列表
+```
+
+packages.xml 立即持久化——**临时 root 重启后消失，硬禁用永久保持**。
+
+
+
 ## ✅ 成功路径（2026-11-29 实测，已验证）
 
 **完整临时 root + OTA 硬禁用均已达成**。可复现配方：

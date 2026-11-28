@@ -145,9 +145,15 @@ adb shell dumpsys package com.oplus.ota | grep 'User 0:'
 - ColorOS 大版本升级后包名和保护机制可能变化，需按"排查取证"一节重新适配
 - ColorOS 系统服务 `oplus_freeze` / `oplusdatalimit` 存在但未实现 shell 命令接口，无法从 adb 调用
 
-## 100% 硬保证方案（本文范围外）
+## 100% 硬保证方案
 
-1. **root 后**：`su -c 'pm disable-user com.oplus.ota'`（root 无视 protected package）
+1. **root 级硬禁用（2026-11-29 实测达成，最简方案）**——按[文档 03](03-临时root-ColorOS16-实录.md) 拿到临时 root 后**立即**执行（packages.xml 持久化，重启后 root 消失但禁用保持）：
+
+```bash
+su -c "pm disable-user com.oplus.ota com.oplus.romupdate"
+pm list packages -d | grep oplus   # 复核：两包均在禁用列表
+```
+
 2. **路由器 DNS 屏蔽** OPPO OTA 域名（应用可以运行，但永远连不上检查服务器）
 
 ## 参考
