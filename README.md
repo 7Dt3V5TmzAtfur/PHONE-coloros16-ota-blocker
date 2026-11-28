@@ -10,6 +10,7 @@
 | 02 | [应用安装器：免检测与免更新提醒](docs/02-应用安装器-免检测与免更新提醒.md) | 定位安装检测/更新提醒/版本弹窗三个提示的真实来源，能关的关（软件商店后台限制），关不掉的用 `adb install` 彻底绕过 |
 | 03 | [临时 root 攻坚实录（SM4850）](docs/03-临时root-ColorOS16-实录.md) | ✅ **已达成**：固件校验（NeedROM 411 包 boot.img 与运行内核逐字符一致）→ Shark Shell 编排 → 官方管理器 ksud 匹配 → root + OTA 硬禁用；含 8 连败根因（管理器包名不在链的搜索列表）与完整流水线 |
 | 05 | [重启后快速恢复 root 指南](docs/05-重启后快速恢复root.md) | ✅ 实测 ~1 分钟：1 条 start.sh + App 内一键越狱；28 项硬禁用跨重启持久已验证；无 PC 的 Shizuku 备选路线 |
+- [06-荣耀MagicVs2-OTA与root攻坚](docs/06-荣耀MagicVs2-OTA与root攻坚.md) — 荣耀 Magic Vs2：OTA 三包+ouc 门禁、官方 CDN 免费固件源、CVE-2026-43499 攻坚全记录（12 攻击遥测/panic 特征/精确 profile 工程三源验证）
 | 04 | [系统广告与云监控清单](docs/04-系统广告与云监控-清单.md) | 广告来源与云监控包全量盘点：免 root 走休眠+后台限制，root 窗口内一键 disabled-user 硬禁用（更彻底，已执行） |
 
 ## 实测设备
