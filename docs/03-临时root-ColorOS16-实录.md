@@ -105,6 +105,7 @@ LSPrivilege（LSPosed，模块化内核提权 App）支持免编译导入 profil
 
 ## 已排除的死路（后续不必再试）
 
+- **UNLOAD_GUARD / HOOK 开关同样无效**：官方管理器（me.weishu.kernelsu）+ `PYB110_UNLOAD_GUARD=1`（让 root 子进程先行 rmmod oplus_secure_guard_new）+ `PYB110_HOOK=0`（禁用工具自身 hook）组合实测——仍是 ROOT_SHELL_OK 后 panic（累计 8/8 命中、0 次 late-load）。根因确认：SM4850/ColorOS 16.1 的 oplus_secure_guard_new 凭据回滚速度（<1 秒）快于所有公开链的应对编排，需要作者做 SM4850 专属适配（参照 6.12.58-OS7 机型的 hooks_defend 旁路）
 - **Shizuku 手机内服务**：`app_process` 从 shell 启动第三方 CLASSPATH 时在 `AndroidRuntime::startReg → register_com_android_internal_os_ApplicationSharedMemory → FindClass` 处 `AssertNoPendingException → abort`（SIGABRT，logcat crash 缓冲有完整栈）——**ColorOS 16.1 对 shell 域拉起任意 app_process 做了运行时注册限制**，Shizuku server 无法在本机以 adb 方式存活；"通过无线调试启动"同样是 app_process 路径，预期同样被拦
 - 系统安装器不注册 APK 的 `ACTION_VIEW` 过滤器（唯一注册者是 Termux），APK 安装入口只能经文件管理器分发
 - 文件管理器「安装包」扫描器不收录 shell `cp` 进 Download 的文件（自带索引库），需走「全部文件 → Download → 点 APK」路径
