@@ -3,6 +3,23 @@
 > 实测机型：OPPO PYC110（OPPO A7 Pro Max 5G）· Android 16 · ColorOS V16.1.0 · 内核 6.12.58-android16-6-g7704a1ae279b-ab15213644-4k
 > 记录日期：2026-11-28 · **最终状态：内核级 root 时刻已验证（uid=0 命中 5 次），可持续的可用 root（su 可执行）尚未达成**
 
+## ✅ 成功路径（2026-11-29 实测，已验证）
+
+**完整临时 root + OTA 硬禁用均已达成**。可复现配方：
+
+1. **前置**：无线调试开启（开发者选项 → 无线调试 → 开启，端口随机）；Shizuku 已配对（已配对设备列表出现 shizuku）；Shizuku App 内点「通过无线调试启动」→ **Shizuku 正在运行**（手机内服务，不依赖 PC）
+2. **Shark App**（com.shark.kty v2.6.26）主页点「有线 ADB」→ 弹窗给出激活命令 → PC 执行 `adb shell sh /storage/emulated/0/Android/data/com.shark.kty/files/start.sh` → 输出 `started`，`shark_shell` 进程出现（uid shell）
+3. App 重启一次（force-stop + 启动）→ 状态变 **「Shark Shell 已授权 可尝试越狱」** → 点 **「一键越狱」**
+4. App 编排执行：preflight → 98260 UAF → **cred 子进程用 me.weishu.kernelsu 官方管理器的 libksud.so 做 ksud late-load**（包名匹配成功——官方管理器在 Shark 的搜索列表内，而 com.qiuyu.ksu 不在！这是此前 8 次失败的根因）→ 通用 LKM 加载 → KernelSU 官方管理器被拉起显示 **「工作中 [越狱模式] 版本 32680-5 自定义 LKM」**，SELinux 保持强制
+5. **验证**：`adb shell su -c id` → `uid=0(root) ... context=u:r:ksu:s0` ✅
+6. **立即硬禁用**（packages.xml 持久化，重启后 root 消失但禁用保持）：
+   `su -c "pm disable-user com.oplus.ota"`、`su -c "pm disable-user com.oplus.romupdate"`、`su -c "pm disable-user com.opos.ads"`、`su -c "pm disable-user com.heytap.pictorial"`、`su -c "pm disable-user com.nearme.instant.platform"`
+   复核：`pm list packages -d` 确认全部在禁用列表（本机禁用包总数达 28）
+
+**关键差异**：此前 8 次失败的根因 = PYB110_MANAGER 指向 com.qiuyu.ksu（不在 Shark 的管理器搜索列表内，late-load 静默跳过）；改用官方 me.weishu.kernelsu 后一轮成功。App 编排（Shark Shell + start.sh）替代了手工直跑，容错与参数由作者调优。
+
+## 结论先行（诚实版）
+
 ## 结论先行（诚实版）
 
 1. **内核漏洞对本机有效**：Shark-Moto（CVE-2026-98260）的 6.12.58 链在本机 5/5 次命中 uid=0（`context=u:r:shell:s0` 的 fake-cred root 子进程稳定出现）。
