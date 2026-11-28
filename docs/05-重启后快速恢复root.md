@@ -37,13 +37,7 @@ adb shell su -c id
 # uid=0(root) gid=0(root) ... context=u:r:ksu:s0  → root 恢复完成
 ```
 
-## 路线 B：无 PC（无线调试保持开启时）
-
-1. 手机端：Shizuku App →「通过无线调试启动」→ 自动读取 WD 端口启动服务（无需重新配对）
-2. Shark App → 状态自动变「已授权」
-3. 「一键越狱」→ 同上
-
-⚠️ 实测限制：**无线调试开关每次重启都会重置为关**，必须先在开发者选项手动开启（或走路线 A 的 USB）。若开发者选项里开启后 `adb connect <IP>:端口` 仍超时（10060），是 adbd 尚在重启——间隔 3 秒重试即可。
+> 无 PC 备选路线（Shizuku 兜底）已随尝试阶段工具移除——Shizuku/LSPrivilege 已从手机卸载。无线调试开关每次重启重置为关，故恢复 root 需连接 PC（路线 A）。
 
 ## root 窗口内建议立即做的事
 

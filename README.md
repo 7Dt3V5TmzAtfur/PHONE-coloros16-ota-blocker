@@ -30,14 +30,12 @@
 
 **手机端前置**：开发者模式 + USB 调试（设置 → 关于本机 → 版本信息 → 连点版本号 → 开发者选项开启 USB 调试）。
 
-| 文档 | 需要安装 | 来源 |
+| 文档 | 需要安装 | 来源（均已收录在仓库 `apk/` 目录） |
 |---|---|---|
 | 01 / 02 | 无（纯 adb 命令） | — |
-| 03 | Shark-Moto v2.6.26（`com.shark.kty`） | [Gitee puci1/Shark](https://gitee.com/puci1/Shark/releases) |
-| 03 | KernelSU 官方管理器 v3.3.1（`me.weishu.kernelsu`） | [GitHub tiann/KernelSU releases](https://github.com/tiann/KernelSU/releases) |
-| 03 | LSPrivilege pre-release（`org.lsposed.lsprivilege`） | [GitHub LSPosed/LSPrivilege releases](https://github.com/LSPosed/LSPrivilege/releases) |
-| 03 | Shizuku（可选） | [GitHub RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) |
-| 03 | 一键越狱套件（对照实验用） | 仓库内 `ColorOS17一键临时root/` |
+| 03 | Shark-Moto v2.6.26（`com.shark.kty`）——**必需** | [Gitee puci1/Shark](https://gitee.com/puci1/Shark/releases) |
+| 03 | KernelSU 官方管理器 v3.3.1（`me.weishu.kernelsu`）——**必需**（提供 late-load 用的 libksud.so） | [GitHub tiann/KernelSU releases](https://github.com/tiann/KernelSU/releases) |
+| ~~03~~ | ~~LSPrivilege / Shizuku / 一键越狱套件~~ | 尝试阶段工具，实测后已移除（futex-PI 链在 SM4850 不可行；Shark 自带 Shark Shell 无需 Shizuku） |
 
 ```
 ├── README.md                                  ← 本索引

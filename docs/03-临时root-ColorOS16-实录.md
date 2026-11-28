@@ -86,8 +86,7 @@ packages.xml 立即持久化——**临时 root 重启后消失，硬禁用永�
 | Shark-Moto v2.6.26 | `com.shark.kty` | [Gitee puci1/Shark](https://gitee.com/puci1/Shark/releases)（GitHub Yunnijian/Shark-Releases 镜像） | 利用链本体（libk61258x.so 随 App 安装） |
 | KernelSU 官方管理器 v3.3.1 | `me.weishu.kernelsu` | [tiann/KernelSU releases](https://github.com/tiann/KernelSU/releases) | 提供 libksud.so（late-load 守护） |
 | LSPrivilege pre-release | `org.lsposed.lsprivilege` | [LSPosed/LSPrivilege releases](https://github.com/LSPosed/LSPrivilege/releases) | 备用链（futex-PI） |
-| Shizuku | `moe.shizuku.privileged.api` | [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) | 可选，App 编排通道 |
-| 一键越狱套件 | `com.codex.rootapp` 等 | 用户提供（见仓库 `ColorOS17一键临时root/`） | 对照实验 |
+| ~~Shizuku~~ / ~~一键越狱套件~~ / ~~LSPrivilege~~ | `moe.shizuku.privileged.api` / `com.codex.rootapp` 等 | 尝试阶段工具，实测后已从手机移除（Shark 自带 Shark Shell 服务，无需 Shizuku；套件 payload 为 Pixel 专用） |
 
 手机前置：开发者模式 + USB 调试。所有 APK 均建议 `adb install -r -d` 安装（绕过安装器检测与版本弹窗，见[应用安装器文档](02-应用安装器-免检测与免更新提醒.md)）。
 
