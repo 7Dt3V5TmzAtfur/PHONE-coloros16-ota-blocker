@@ -99,7 +99,22 @@ v-id 按上传时间线性推进（约 300-800 个/天），可按日期区间�
 - pm 系列命令全部需要 `--user 0`；MSYS 下 adb 路径需 `MSYS_NO_PATHCONV=1`
 - 盲点注入曾误触拨号——**App 不在前台时切勿发盲点坐标序列**
 
-## 五、当前设备状态（2026-11-29）
+## 五、MagicOS 8.0 桥接链与内核判定（8.0 推送日的进一步验证）
+
+129 升级完成后，服务器推送了 **MagicOS 8.0 桥接第一跳**：
+
+| 项 | 值 |
+|---|---|
+| 桥接目标 | 7.2.0.129(SP31C00E127R5P7)，871MB（changelog：升级重启后约 10 分钟收到 MagicOS 8.0 正式版） |
+| 桥接增量包 | v284668 `update_combine.zip`（合并命名新格式，ForceCowCompress=2，delta 触碰一切分区） |
+| **桥接全量包** | **v284669 `update_full_combine.zip` 8.95GB**（packageType=full，sha256 验证 ✓） |
+| SP31 boot.img | **与 129 的 boot.img 字节级完全相同**（sha256 `B567E481…F3AB`） |
+
+**结论**：桥接版内核零变化——升级到 SP31 后 CVE-2026-43499 攻击与 profile **原样适用**，已有 8 次攻击的全部遥测数据对 SP31 同样有效。真正的变量是 SP31 之后推送的 MagicOS 8.0 正式版（Android 14 基线，内核可能跳 6.1.x-android14；CVE-2026-43499 影响范围 ≤6.1.174，6.1.7x 理论仍在漏洞区间——推送后同法验证即可）。
+
+验证方法复用：升级 offer 出现时（pm enable ouc → monkey 拉起）抓 logcat `HnOUC` 的 versionId → `update.hihonorcdn.com/TDS/data/bl/files/v<id>/f1/full/` 直下全量包 → payload-dumper-go 抽 boot → lsprivilege-extract --analysis 看 release 与 primitive。
+
+## 六、当前设备状态（2026-11-29）
 
 | 项 | 状态 |
 |---|---|
