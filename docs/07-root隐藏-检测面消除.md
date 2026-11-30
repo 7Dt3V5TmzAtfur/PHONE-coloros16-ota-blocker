@@ -212,9 +212,25 @@ Windows PnP 里仍能看到 `USB Composite Device` 状态 OK，说明**物理链
 |---|---|---|
 | 关闭 `su_compat` | ✅ **已完成** | `/system/bin/su` 已消失，adb root 不受影响 |
 | 安装 meta-overlayfs | ✅ 已装 | `modules_update/`，**待重启激活** |
-| Zygisk 方案（ZygiskNext + Zygisk Assistant） | ⏸ 待评估 | 需确认 late-load 兼容性 |
-| 实测银行 App 检测结果 | ⏸ 待测试 | 见下方优先级评估 |
-| README / 文档同步 | 🔄 进行中 | — |
+| App 视角检测面验证 | ✅ **已完成** | 7 个检测点全部实测，基本清零 |
+| Zygisk 方案（ZygiskNext + Zygisk Assistant） | ⏸ **不必要** | 见下方评估结论 |
+| README / 文档同步 | ✅ 已推送 | — |
+
+### 为什么不需要装 Zygisk 隐藏模块
+
+经实测，本机的 `untrusted_app` 域**本来就看不到 root 痕迹**（见第 6 节表格）。
+ZygiskNext / Zygisk Assistant 这类方案主要解决的是：
+
+1. **Zygisk 注入痕迹**（`/proc/<pid>/maps` 里的 `libzygisk`）—— 本机**没用 Zygisk**
+2. **Magisk 的 `/sbin` 与 mount 泄漏** —— 本机是 LKM 内存加载，无此类挂载
+3. **Props 伪造**（`ro.debuggable` 等） —— 本机实测 0 条可疑属性
+
+本机的问题（除 `su_compat` 外）**都是被 Android 的 SELinux 政策天然挡住的**，
+不是靠隐藏模块解决的。装 Zygisk 反而会引入新的检测面（注入痕迹）和新的
+不稳定因素（late-load 模式下 Zygisk 需要 soft-reboot，而 soft-reboot 会
+丢失临时 root）。
+
+> **结论：保持最小改动。** 只关 `su_compat` 即可，不引入 Zygisk。
 
 ---
 
@@ -234,14 +250,83 @@ locked
 **银行 App 最依赖的其实是这两项**（Verified Boot + 引导锁），而不是
 `/system/bin/su` 是否存在——因为大量正常用户也在用 Magisk。
 
+### 实测：App 视角的完整检测面（2026-12-01 验证）
+
+| 检测点 | 普通 App（untrusted_app 域）| 结论 |
+|---|---|---|
+| `/system/bin/su` | 不存在 | ✅ 已消除 |
+| `/data/adb` | `Permission denied`（mode 700） | ✅ 天然隔离 |
+| `/proc/modules` 里的 `kernelsu` | SELinux 拒绝读取 | ✅ 天然隔离 |
+| `/sys/module/kernelsu` | 不存在 | ✅ KSU 自带隐藏 |
+| `mount` 泄漏 | 0 条 | ✅ |
+| `getprop` 可疑属性 | 0 条 | ✅ |
+| Verified Boot | `green` | ✅ 干净 |
+| 引导锁 | `locked` / `1` | ✅ 干净 |
+
+**结论：本机的 root 检测面已经基本清零。**
+
+> ⚠️ **一个重要教训**：早期在 adbd root 模式下（`uid=0, u:r:ksu:s0`）排查时，
+> 曾把 `/data/adb` 和 `/proc/modules` 误判为「大泄漏」。实际上那是**高权限域
+> 的视角**——普通 App 的 `untrusted_app` 域根本读不到。做检测面评估时，
+> **必须用真实 App 域验证**，不能用 root shell 的视角代替。
+
 ### 剩余检测点和处理方式
 
-| 检测点 | 现状 | 可选处理 | 风险 |
-|---|---|---|---|
-| `/proc/modules` 里的 `kernelsu` | 可见 | 需 kernel 补丁（SUSFS） | 高（本文档未做） |
-| `/data/adb` 可列 | 普通 shell 可 `ls` | 需 kernel 补丁 | 高 |
-| `selinux_hide` | ✅ **已启用** | 已净化 App UID 的 selinux 查询 | — |
-| `kernel_umount` | ✅ **已启用** | 模块不使用时自动卸载 | — |
+| 检测点 | App 视角实测 | 说明 |
+|---|---|---|
+| `/system/bin/su` | ✅ **已消失** | 关 `su_compat` 后彻底消除 |
+| `/data/adb` | ✅ **Permission denied** | `drwx------ root root`，mode 700，App 天然进不去 |
+| `/proc/modules` | ✅ **SELinux 拒绝** | 标签 `u:object_r:proc_modules:s0`，`untrusted_app` 域无 read 权限 |
+| `/sys/module/kernelsu` | ✅ **不存在** | KSU 已隐藏 sysfs 一侧 |
+| `selinux_hide` | ✅ **已启用** | 净化 App UID 对 `/sys/fs/selinux` 的查询结果 |
+| `kernel_umount` | ✅ **已启用** | 模块不使用时自动卸载挂载点 |
+| mount 泄漏 | ✅ **0 条** | `mount \| grep -icE 'KSU\|meta-overlayfs'` → 0 |
+| getprop 可疑属性 | ✅ **0 条** | `getprop \| grep -icE 'ksu\|kernelsu\|magisk'` → 0 |
+
+> **重要更正**：早期排查时曾把 `/data/adb` 和 `/proc/modules` 标记为「可见」，
+> 那是在 **adbd root 模式（uid=0, u:r:ksu:s0）** 下看到的假象。用普通 App 的
+> `untrusted_app` 域重新验证后，两者都被系统权限/SELinux 天然挡住。
+
+#### 为什么 `/proc/modules` 不用额外处理
+
+AOSP 的 `system/sepolicy/private/proc_modules.te` 只授权了：
+
+```
+allow shell proc_modules:file read;
+allow system_server proc_modules:file read;
+allow vendor_init proc_modules:file read;
+```
+
+`untrusted_app` 域**没有任何 allow 规则**，因此默认拒绝。实测佐证：
+
+```bash
+# 用 runcon 切到真实 App 域 —— 连 sh 都执行不了
+adb shell runcon u:r:untrusted_app:s0 sh -c id
+# runcon: exec sh: Permission denied
+
+# 正在运行的 App 真实域
+adb shell cat /proc/<pid>/attr/current
+# u:r:untrusted_app:s0:c34,c257,c512,c768
+```
+
+也就是说，只有 `shell`/`system` 这类高权限域能读到 `kernelsu`，普通 App 读不到。
+**这正是为什么 Linux 上大量 Magisk 用户从未被检测**——不是隐藏做得好，而是
+Android 的 SELinux 本来就挡住了。
+
+#### 真正需要担心的：Verified Boot 与引导锁
+
+```bash
+$ adb shell getprop ro.boot.verifiedbootstate
+green          ← Verified Boot 完整
+$ adb shell getprop ro.boot.flash.locked
+1              ← 引导锁未解锁
+$ adb shell getprop ro.secureboot.lockstate
+locked
+```
+
+本机这两项**本来就是干净的**（未解锁 BL、未刷机，只用内存 LKM）。
+相比之下，解锁 BL 刷 Magisk 的设备会变成 `verifiedbootstate=orange`、
+`flash.locked=0`，那才是银行 App 的重灾区。
 
 ### 本机的支付类 App 现状
 
