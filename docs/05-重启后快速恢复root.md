@@ -7,7 +7,7 @@
 
 | 项 | 重启后 | 说明 |
 |---|---|---|
-| **42 项硬禁用包**（OTA/广告/监控/云控） | ✅ **保持** | `pm list packages -d` 实测仍为 42——packages.xml 持久化，与 root 无关 |
+| **43 项硬禁用包**（OTA/广告/监控/云控/高通QDMA） | ✅ **保持** | `pm list packages -d` 实测仍为 43——packages.xml 持久化，与 root 无关 |
 | KernelSU 模块（越狱模式 LKM） | ❌ 消失 | LKM 只在内存中，重启即卸载——需要重新攻击 |
 | Shark Shell 服务 | ❌ 消失 | start.sh 启动的 shell 进程随重启终止——需要重新激活 |
 | 无线调试开关 | ❌ 重置为关 | `adb_wifi_enabled=0` 实测——无 PC 路线需先重开 |
@@ -46,7 +46,7 @@ adb shell su -c id
 
 ```bash
 # OTA 硬禁用复核（正常情况无需重做——重启后已保持）
-adb shell pm list packages -d | grep -cE .    # 应仍为 42
+adb shell pm list packages -d | grep -cE .    # 应仍为 43
 # 如需重新执行任何 root 级操作（见文档 01/04 的 root 级章节），趁窗口完成
 ```
 
@@ -55,7 +55,7 @@ adb shell pm list packages -d | grep -cE .    # 应仍为 42
 - **不需要**重新导入 LSPrivilege profile（App 配置跨重启持久）
 - **不需要**重新授权 Shizuku 配对（配对记录持久）
 - **不需要**重装任何 APK（两个必需 APK 均已安装）
-- **不需要**重做 42 项包禁用（持久化已实测验证）
+- **不需要**重做 43 项包禁用（持久化已实测验证）
 
 ## ⚠️ su_compat 必须保持启用（2026-12-01 重启测试后修正）
 
@@ -199,5 +199,5 @@ Windows 侧 adb server 无法自动重连，**必须物理插拔数据线**才�
 | T+0s | 重启后首条命令：`start.sh` → `started`，shark_shell 进程出现 |
 | T+15s | Shark App 启动 → 状态已是「Shark Shell 已授权」 |
 | T+25s | 点「一键越狱」 |
-| T+40s | `su -c id` → **uid=0(root) context=u:r:ksu:s0** ✅；42 项禁用复核无损 ✅ |
+| T+40s | `su -c id` → **uid=0(root) context=u:r:ksu:s0** ✅；43 项禁用复核无损 ✅ |
 | KernelSU 管理器 | 自动拉起，显示「工作中 [越狱模式] 32680-5 LKM」SELinux enforcing |

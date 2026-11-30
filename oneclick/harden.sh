@@ -111,6 +111,45 @@ if [ -d /data/data/com.oppo.ctautoregist ]; then
     echo "  OK   cleared cached ICCID/IMSI"
 fi
 
+# ---------------------------------------- 2c. Qualcomm QDMA (2026-12-01)
+echo ""
+echo "=== [2c/4] Neutralize Qualcomm QDMA (com.qti.qcc) ==="
+# com.qti.qcc = Qualcomm Device Management and Analytics. The APK contains
+# 212 hits on "qdma", 44 on "Collectors", 19 on "QDMASTATSD" - this is the
+# Qualcomm equivalent of Xiaomi Joyose (device management + performance
+# telemetry).
+#
+# It is declared android:persistent="true", so ActivityManager keeps
+# respawning it (*PERS* marker). pm disable-user, pm suspend and kill -9
+# all fail to terminate it. BUT after enabled=3 it writes nothing:
+#     find /data/vendor/qdma /data/vendor/qdmastats -type f | wc -l  -> 0
+#     ss -tunap | grep <pid>                                        -> empty
+#
+# So: disable + suspend + appops deny, then add a UID-level iptables DROP
+# as a second line of defence in case a cloud policy wakes it up later.
+QCC_PKG=com.qti.qcc
+if pm list packages 2>/dev/null | grep -q "^package:$QCC_PKG$"; then
+  pm disable-user --user 0 "$QCC_PKG" >/dev/null 2>&1 && echo "  OK   $QCC_PKG disabled"
+  cmd appops set "$QCC_PKG" RUN_ANY_IN_BACKGROUND deny >/dev/null 2>&1
+  pm suspend --user 0 "$QCC_PKG" >/dev/null 2>&1 && echo "  OK   $QCC_PKG suspended"
+  am force-stop "$QCC_PKG" >/dev/null 2>&1
+
+  # UID-level network block. Uses the package's actual UID so it never
+  # touches other processes.
+  QCC_UID=$(pm list packages -U 2>/dev/null | grep "$QCC_PKG" | grep -oE 'uid:[0-9]+' | cut -d: -f2)
+  if [ -n "$QCC_UID" ]; then
+    # Remove an existing rule first so reruns stay idempotent.
+    iptables -D OUTPUT -m owner --uid-owner "$QCC_UID" -j DROP 2>/dev/null
+    if iptables -I OUTPUT -m owner --uid-owner "$QCC_UID" -j DROP 2>/dev/null; then
+      echo "  OK   iptables DROP uid=$QCC_UID ($QCC_PKG)"
+    else
+      echo "  WARN could not add iptables rule for uid=$QCC_UID"
+    fi
+  fi
+else
+  echo "  SKIP $QCC_PKG (not installed)"
+fi
+
 # ----------------------------------------------- 3. root channel check
 echo ""
 echo "=== [3/4] Root channel check (su_compat must stay ENABLED) ==="
@@ -164,6 +203,19 @@ for p in com.oppo.ctautoregist com.oplus.framework.network.drs \
 done
 echo "$CM/5 disabled"
 
+echo -n "qualcomm qdma : "
+if pm list packages -d 2>/dev/null | grep -q '^package:com.qti.qcc$'; then
+  U=$(pm list packages -U 2>/dev/null | grep com.qti.qcc | grep -oE 'uid:[0-9]+' | cut -d: -f2)
+  if iptables -S OUTPUT 2>/dev/null | grep -q "uid-owner $U"; then
+    echo "disabled + net-blocked (uid=$U)"
+  else
+    echo "disabled (iptables rule missing)"
+  fi
+else
+  echo "NOT disabled"
+fi
+
 echo ""
 echo "Done. Disabled packages persist across reboots (packages.xml),"
 echo "but root itself is TEMPORARY - re-run the one-click exe after reboot."
+echo "The iptables DROP rule must be re-applied after each reboot."

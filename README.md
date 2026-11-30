@@ -15,7 +15,7 @@ oneclick/OneClickOppo-v1.0.zip   (28.2 MB)
 3. 约 1 分钟 → 看到 `DONE` 完成
 
 exe 自动做 7 件事：校验内核 → 检查/安装必需 APK → 激活 Shark Shell →
-一键越狱（失败重试 3 次）→ 42 项包禁用（OTA/广告/遥测/云控）。
+一键越狱（失败重试 3 次）→ 43 项包禁用（OTA/广告/遥测/云控）。
 
 **重启后恢复也用它** —— 双击一次约 1 分钟。
 
@@ -34,9 +34,9 @@ exe 自动做 7 件事：校验内核 → 检查/安装必需 APK → 激活 Sha
 | 01 | [屏蔽系统升级提醒（免 root · adb 方案）](docs/01-屏蔽系统升级提醒-免root-adb.md) | ColorOS 16 把 OTA 组件列为 protected package，老教程全失效；本文用休眠 + 后台限制 + 状态重置三层组合拳绕过，并给出 root 硬禁用路线 |
 | 02 | [应用安装器：免检测与免更新提醒](docs/02-应用安装器-免检测与免更新提醒.md) | 定位安装检测/更新提醒/版本弹窗三个提示的真实来源，能关的关（软件商店后台限制），关不掉的用 `adb install` 彻底绕过 |
 | 03 | [临时 root 攻坚实录（SM4850）](docs/03-临时root-ColorOS16-实录.md) | ✅ **已达成**：固件校验（NeedROM 411 包 boot.img 与运行内核逐字符一致）→ Shark Shell 编排 → 官方管理器 ksud 匹配 → root + OTA 硬禁用；含 8 连败根因（管理器包名不在链的搜索列表）与完整流水线 |
-| 05 | [重启后快速恢复 root 指南](docs/05-重启后快速恢复root.md) | ✅ 实测 ~1 分钟：1 条 start.sh + App 内一键越狱；42 项硬禁用跨重启持久已验证；无 PC 的 Shizuku 备选路线 |
+| 05 | [重启后快速恢复 root 指南](docs/05-重启后快速恢复root.md) | ✅ 实测 ~1 分钟：1 条 start.sh + App 内一键越狱；43 项硬禁用跨重启持久已验证；无 PC 的 Shizuku 备选路线 |
 - [06-荣耀MagicVs2-OTA与root攻坚](docs/06-荣耀MagicVs2-OTA与root攻坚.md) — 荣耀 Magic Vs2：OTA 三包+ouc 门禁、官方 CDN 免费固件源、CVE-2026-43499 攻坚全记录（12 攻击遥测/panic 特征/精确 profile 工程三源验证）
-| 04 | [系统广告与云监控清单](docs/04-系统广告与云监控-清单.md) | 广告/云监控全量盘点 + **42 项禁用**；含 2026-12-01 新增的 5 项云监控处置（电信 SIM 注册 / DRS 埋点 / OLC 日志收集）、与小米 Joyose/MSA、华为 HMS、vivo ABE 的对位表，以及与荣耀 vs2 DNS 层方案的对照 |
+| 04 | [系统广告与云监控清单](docs/04-系统广告与云监控-清单.md) | 广告/云监控全量盘点 + **43 项禁用**；含 2026-12-01 新增的 5 项云监控处置（电信 SIM 注册 / DRS 埋点 / OLC 日志收集）、与小米 Joyose/MSA、华为 HMS、vivo ABE 的对位表，以及与荣耀 vs2 DNS 层方案的对照 |
 | 07 | [Root 隐藏：检测面消除](docs/07-root隐藏-检测面消除.md) | 量化 App 可见的 root 痕迹 → 关 `su_compat` 消除 `/system/bin/su` 泄漏 → 装 meta-overlayfs；含 `overlay` 挂载误判陷阱与 `stop adbd` 断连事故 |
 
 ## 实测设备
