@@ -2,6 +2,31 @@
 
 一台国行 OPPO（PYC110 / OPPO A7 Pro Max 5G · Android 16 · ColorOS V16.1.0）上的免 root adb 实验记录：屏蔽系统升级、驯服应用安装器、临时 root。所有操作实测于本机，含完整的取证过程、失败尝试与复核方法。
 
+## ⚡ 一键包（推荐，最快上手）
+
+**不想看文档？直接用这个：**
+
+```
+oneclick/OneClickOppo-v1.0.zip   (28.2 MB)
+```
+
+1. 解压 → 手机开 USB 调试 → 插线 → 手机点「允许」
+2. **双击 `一键Root.exe`**
+3. 约 1 分钟 → 看到 `DONE` 完成
+
+exe 自动做 7 件事：校验内核 → 检查/安装必需 APK → 激活 Shark Shell →
+一键越狱（失败重试 3 次）→ 29 项包禁用（OTA/广告/遥测）。
+
+**重启后恢复也用它** —— 双击一次约 1 分钟。
+
+> ⚠️ **关键前提**：KernelSU 必须是官方包名 `me.weishu.kernelsu`。
+> Shark 的 late-load 只搜索硬编码的管理器列表，**fork（如 `com.qiuyu.ksu`）会被静默跳过**
+> —— 这是开发过程中 8 次连续失败的真正原因。一键包已内置正确的官方 APK。
+
+详细说明见 [oneclick/一键包说明.md](oneclick/一键包说明.md) · exe 源码 [oneclick/src/OppoRoot.cs](oneclick/src/OppoRoot.cs)
+
+---
+
 ## 文档索引
 
 | # | 文档 | 一句话简介 |
@@ -24,6 +49,32 @@
 | Bootloader | 锁定原厂状态，未解锁、未刷机 |
 
 ## 仓库结构
+
+```
+PHONE-coloros16-ota-blocker/
+├── README.md                    ← 本文件
+├── .gitignore
+├── docs/
+│   ├── 01-屏蔽系统升级提醒-免root-adb.md
+│   ├── 02-应用安装器-免检测与免更新提醒.md
+│   ├── 03-临时root-ColorOS16-实录.md
+│   ├── 04-系统广告与云监控-清单.md
+│   ├── 05-重启后快速恢复root.md
+│   ├── 06-荣耀MagicVs2-OTA与root攻坚.md
+│   ├── offsets-pyc110-sm4850.conf
+│   ├── shark-issue-draft.md
+│   └── images/
+├── oneclick/                    ← ⚡ 一键包（zip + exe + 源码 + harden.sh）
+│   ├── OneClickOppo-v1.0.zip
+│   ├── 一键Root.exe
+│   ├── 一键包说明.md
+│   ├── harden.sh
+│   └── src/OppoRoot.cs
+└── apk/                         ← 必需的两个 APK
+    ├── KernelSU-v3.3.1-me.weishu.apk
+    └── Shark-Moto-v2.6.26.apk
+```
+
 
 ## 环境与软件清单
 
