@@ -36,7 +36,8 @@ exe 自动做 7 件事：校验内核 → 检查/安装必需 APK → 激活 Sha
 | 03 | [临时 root 攻坚实录（SM4850）](docs/03-临时root-ColorOS16-实录.md) | ✅ **已达成**：固件校验（NeedROM 411 包 boot.img 与运行内核逐字符一致）→ Shark Shell 编排 → 官方管理器 ksud 匹配 → root + OTA 硬禁用；含 8 连败根因（管理器包名不在链的搜索列表）与完整流水线 |
 | 05 | [重启后快速恢复 root 指南](docs/05-重启后快速恢复root.md) | ✅ 实测 ~1 分钟：1 条 start.sh + App 内一键越狱；28 项硬禁用跨重启持久已验证；无 PC 的 Shizuku 备选路线 |
 - [06-荣耀MagicVs2-OTA与root攻坚](docs/06-荣耀MagicVs2-OTA与root攻坚.md) — 荣耀 Magic Vs2：OTA 三包+ouc 门禁、官方 CDN 免费固件源、CVE-2026-43499 攻坚全记录（12 攻击遥测/panic 特征/精确 profile 工程三源验证）
-| 04 | [系统广告与云监控清单](docs/04-系统广告与云监控-清单.md) | 广告来源与云监控包全量盘点：免 root 走休眠+后台限制，root 窗口内一键 disabled-user 硬禁用（更彻底，已执行） |
+| 04 | [系统广告与云监控清单](docs/04-系统广告与云监控-清单.md) | 广告来源与云监控包全量盘点：免 root 走休眠+后台限制，root 窗口内一键 disabled-user 硬禁用（更彻底，已执行）；含与荣耀 vs2 的 DNS 层方案对照 |
+| 07 | [Root 隐藏：检测面消除](docs/07-root隐藏-检测面消除.md) | 量化 App 可见的 root 痕迹 → 关 `su_compat` 消除 `/system/bin/su` 泄漏 → 装 meta-overlayfs；含 `overlay` 挂载误判陷阱与 `stop adbd` 断连事故 |
 
 ## 实测设备
 
@@ -61,6 +62,7 @@ PHONE-coloros16-ota-blocker/
 │   ├── 04-系统广告与云监控-清单.md
 │   ├── 05-重启后快速恢复root.md
 │   ├── 06-荣耀MagicVs2-OTA与root攻坚.md
+│   ├── 07-root隐藏-检测面消除.md
 │   ├── offsets-pyc110-sm4850.conf
 │   ├── shark-issue-draft.md
 │   └── images/
