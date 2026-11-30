@@ -206,6 +206,34 @@ Windows PnP 里仍能看到 `USB Composite Device` 状态 OK，说明**物理链
 
 ---
 
+## 4b. 配套的云监控清理（2026-12-01）
+
+root 隐藏只解决「藏起来」，不解决「它还在收集」。同一天还完成了 5 个云监控组件的处置——
+详细证据见 [docs/04 §云监控组件](04-系统广告与云监控-清单.md)。
+
+| 包名 | 处置 |
+|---|---|
+| `com.oppo.ctautoregist` | `pm clear`（抹 ICCID）+ disabled-user + 后台拒绝 + force-stop |
+| `com.oplus.framework.network.drs` | disabled-user + 后台拒绝 |
+| `com.oplus.ndsf` | disabled-user + 后台拒绝 |
+| `com.oplus.owkservice` | disabled-user + 后台拒绝 |
+| `com.oplus.olc` | disabled-user + 后台拒绝 + force-stop |
+
+**PERSISTENT 包的特殊处理**：`com.oplus.olc` 带 `PERSISTENT` 标志，`pm disable-user` 后
+系统守护仍会保留一个进程壳（pid 6022 → kill → 立刻变成 27360）。但实测确认：
+
+```bash
+find /data/user/0/com.oplus.olc -newermt "-20 minutes" -type f
+# 无输出 —— 近 20 分钟零文件写入，功能已切断
+dumpsys package com.oplus.olc | grep enabled=
+# enabled=3 (DISABLED_USER), stopped=true
+```
+
+**判定：功能已停止，只是进程壳还在。** 若要彻底消除进程，需要 `kill -9` + 阻止
+守护重启，但收益不抵风险（PERSISTENT 服务被反复杀可能触发系统异常）。
+
+---
+
 ## 5. 当前进度与待办
 
 | 项 | 状态 | 说明 |

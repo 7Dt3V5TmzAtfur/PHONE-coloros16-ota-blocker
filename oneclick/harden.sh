@@ -70,6 +70,47 @@ for p in com.opos.ads \
   fi
 done
 
+# ---------------------------------------- 2b. cloud monitoring (2026-12-01)
+echo ""
+echo "=== [2b/4] Disable cloud monitoring packages ==="
+# OPPO's equivalents of Xiaomi Joyose / MSA / Huawei HMS telemetry.
+# Evidence for each is recorded in docs/04 section "云监控组件".
+#
+#   ctautoregist  China Telecom SIM auto-registration. POSTs ICCID/IMSI to
+#                 zzhc.vnet.cn and typdm.tydevice.com. Holds READ_SMS,
+#                 SEND_SMS, READ_PRIVILEGED_PHONE_STATE, ACCESS_FINE_LOCATION.
+#   drs           OPPO's unified tracking pipeline (DrsTrackProvider /
+#                 DrsSdkTrackProvider / Ingest-Worker / BizTrackStats).
+#   ndsf          Data statistics framework (81x statistics / 69x track).
+#   owkservice    Statistics provider + Oplustrack recorder + NTP sync.
+#   olc           Oplus Log Collect: config allows 3 GB/day of log collection,
+#                 20 uploads/day, 800 MB per file. PERSISTENT flag means
+#                 disable-user leaves a process shell - we also force-stop it.
+for p in com.oppo.ctautoregist \
+         com.oplus.framework.network.drs \
+         com.oplus.ndsf \
+         com.oplus.owkservice \
+         com.oplus.olc; do
+  if pm disable-user --user 0 "$p" >/dev/null 2>&1; then
+    echo "  OK   $p"
+  else
+    if pm list packages -d 2>/dev/null | grep -q "$p"; then
+      echo "  OK   $p (already disabled)"
+    else
+      echo "  SKIP $p (not installed)"
+    fi
+  fi
+  # Second line of defence: block background network + stop the process.
+  cmd appops set "$p" RUN_ANY_IN_BACKGROUND deny >/dev/null 2>&1
+  am force-stop "$p" >/dev/null 2>&1
+done
+
+# Wipe the SIM identifiers CTAutoRegist already cached.
+if [ -d /data/data/com.oppo.ctautoregist ]; then
+  pm clear com.oppo.ctautoregist >/dev/null 2>&1 && \
+    echo "  OK   cleared cached ICCID/IMSI"
+fi
+
 # ----------------------------------------------- 3. root hiding
 echo ""
 echo "=== [3/4] Root hiding (disable su_compat) ==="
@@ -110,7 +151,15 @@ echo -n "/system/bin/su: "
 
 echo -n "disabled pkgs : "
 pm list packages -d 2>/dev/null | grep -cE "." | tr -d '\n'
-echo " (expect 20+)"
+echo " (expect 40+)"
+
+echo -n "cloud monitor : "
+CM=0
+for p in com.oppo.ctautoregist com.oplus.framework.network.drs \
+         com.oplus.ndsf com.oplus.owkservice com.oplus.olc; do
+  pm list packages -d 2>/dev/null | grep -q "$p" && CM=$((CM+1))
+done
+echo "$CM/5 disabled"
 
 echo ""
 echo "Done. Disabled packages persist across reboots (packages.xml),"
