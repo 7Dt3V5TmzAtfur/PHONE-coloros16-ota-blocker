@@ -26,8 +26,11 @@ adb shell sh /storage/emulated/0/Android/data/com.shark.kty/files/start.sh
 adb shell am force-stop com.shark.kty && adb shell monkey -p com.shark.kty -c android.intent.category.LAUNCHER 1
 # App 主页变绿：「Shark Shell 已授权 可尝试越狱」
 
-# 第 3 步：App 内点「一键越狱」（屏幕坐标 629,1244；黑屏数十秒属正常攻击阶段）
-adb shell input tap 629 1244
+# 第 3 步：App 内点「一键越狱」（正确坐标 636,1162；黑屏数十秒属正常攻击阶段）
+# ⚠️ 坐标必须用 uiautomator dump 实测，截图目测会被缩放误导（详见下方 2026-12-01 测试记录）
+adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
+# 在 ui.xml 里找 text="一键越狱" 的父级 clickable 容器，取其 bounds 中心点
+adb shell input tap 636 1162
 ```
 
 约 10-20 秒后验证：
@@ -54,31 +57,89 @@ adb shell pm list packages -d | grep -cE .    # 应仍为 42
 - **不需要**重装任何 APK（两个必需 APK 均已安装）
 - **不需要**重做 42 项包禁用（持久化已实测验证）
 
-## 重启后会自动恢复的一项：关掉 su_compat
+## ⚠️ su_compat 必须保持启用（2026-12-01 重启测试后修正）
 
-KernelSU 的 `su_compat` 功能会把 `/data/adb/ksud` 以 bind mount 方式映射成
-`/system/bin/su`（同一个 inode，4990848 字节，权限 `-rwxr-xr-x`，**全世界可读**）。
-这是 App 检测 root 最廉价的一行 `stat`：
+> **本节推翻此前版本的说法。** 初版建议「重启后关掉 su_compat 以隐藏 root」，
+> 实测证明那是**错误且危险**的。
+
+### 为什么不能关
+
+**`/system/bin/su` 是重启后唯一的 root 通道。**
 
 ```bash
-# 普通 App 视角（无需任何权限）
-ls /system/bin/su     # 存在 → 判定为已 root
+$ adb root
+adbd cannot run as root in production builds
+$ getprop ro.debuggable
+0
+$ getprop ro.build.type
+user
 ```
 
-而 `adb root`（`adb_root` 功能）**不依赖 `su` 命令** —— 它由 adbd 直接以
-`u:r:ksu:s0` 上下文运行。所以关掉 `su_compat` 不影响一键包的任何流程。
+这是 production build，adbd 拒绝 `adb root`。之前能用是因为**Shark 攻击过程
+把 adbd 提到了 root**，这个状态重启后就没了。
 
-一键包的 `harden.sh` 第 3 步会在每次 root 恢复后自动关闭：
+实测验证（重启 → Shark 攻击成功后）：
 
 ```bash
-/data/adb/ksud feature set su_compat 0
+$ /data/adb/ksud feature set su_compat 0
+Feature 'su_compat' set to 0 (disabled)
+
+$ su -c id
+/system/bin/sh: su: inaccessible or not found        ← 通道没了
+
+$ adb root
+adbd cannot run as root in production builds          ← 也进不去
+
+$ /data/adb/ksud -V
+/system/bin/sh: /data/adb/ksud: inaccessible or not found   ← ksud 也进不去
 ```
 
-生效后 `/system/bin/su` 立即消失，无需重启。手动核对：
+**结果：完全锁死，只能手动在手机上操作 KernelSU 管理器恢复。**
+
+### 而且它本来就不构成泄漏
+
+初版认为「`/system/bin/su` 世界可读，App 一行 `stat` 就能发现」。实测推翻：
 
 ```bash
-adb shell /data/adb/ksud feature list | grep su_compat   # 应为 [DISABLED]
-adb shell ls /system/bin/su                              # 应为 No such file
+# 用 setuidgid 降到各 uid，测试文件存在性
+uid 2000  (shell)  → VISIBLE     # 只有 adb shell 看得到
+uid 10000 (app)    → absent      # 普通 App 看不到
+uid 10123 (app)    → absent
+```
+
+**原因**：`/system/bin` 权限是 `drwxr-x--x root shell`。
+
+| 身份 | /system/bin 权限 | 能否列出 su |
+|---|---|---|
+| `shell`（uid 2000） | `r-x`（同组） | ✅ 能 |
+| 普通 App（uid 1xxxx） | `--x`（仅可执行，不可列目录） | ❌ 不能 |
+
+再加上 `su` 的 SELinux 标签是 `ksu_file`，`untrusted_app` 域无 read 权限。
+**双重隔离，App 根本看不到。**
+
+### 正确做法
+
+在手机上：**KernelSU 管理器 → 设置 → 传统 SU 命令支持 → 选「启用（默认）」**
+
+三个选项的含义：
+
+| 选项 | 行为 | 推荐 |
+|---|---|---|
+| **启用（默认）** | `su` 存在，仅 `shell` 组和 root 域可见 | ✅ **用这个** |
+| 禁用直到下次重启 | 本次关闭，重启恢复 | ⚠️ 关闭期间无 root 通道 |
+| 始终禁用 | 一直关闭 | ❌ **会自锁，千万别选** |
+
+> 补充：这个设置**不跨重启持久**。实测重启后自动恢复为「启用（默认）」。
+> 所以每次重启只需正常跑一键包，不需要额外操作。
+
+### 一键包已修正
+
+`harden.sh` 第 3 段已从「关闭 su_compat」改为「检查 root 通道」，
+只做检测与提示，不再修改：
+
+```
+=== [3/4] Root channel check (su_compat must stay ENABLED) ===
+  OK   su_compat active (root channel available)
 ```
 
 ### ⛔ 不要做的事：`stop adbd`
@@ -88,6 +149,48 @@ Windows 侧 adb server 无法自动重连，**必须物理插拔数据线**才�
 
 想让 adbd 回到非 root 模式，正确做法是直接重启手机（重启后 adbd 默认非 root），
 不要在线 stop/start adbd。`harden.sh` 顶部已加注释警告。
+
+## 2026-12-01 完整重启测试记录
+
+**测试流程**：记录基线 → `adb reboot` → 验证持久性 → 重新获取 root → 验证全部功能
+
+### 重启前后对比
+
+| 项 | 重启前 | 重启后 | 结论 |
+|---|---|---|---|
+| `pm list packages -d` | 42 | **42** | ✅ 完全一致（diff 无差异） |
+| 5 个云监控包 | 全部禁用 | **全部仍禁用** | ✅ 未被系统自动启用 |
+| `font_scale` | 1.0 | **1.0** | ✅ 保持 |
+| `meta-overlayfs` | `modules_update/` 待激活 | **已激活** | ✅ 见下 |
+| `su_compat` | DISABLED | **ENABLED（自动恢复）** | ⚠️ 不持久，但正合需要 |
+| root | uid=0 | **uid=2000** | ✅ 符合临时 root 设计 |
+
+### meta-overlayfs 激活验证
+
+| 检查项 | 重启前 | 重启后 |
+|---|---|---|
+| `modules_update/` | 有内容 | ✅ **已清空**（迁移完成） |
+| `modules/meta-overlayfs/mnt/` | 不存在 | ✅ **已创建** |
+| `modules.img` | 2147483648 B | ✅ 2.0G 保留 |
+| `ksud module list` 的 `update` | `true` | ✅ `false` |
+| loop 挂载 | 无 | ✅ **loop6 已挂载** |
+
+### root 重新获取
+
+| 轮次 | 操作 | 结果 |
+|---|---|---|
+| 1 | 点 (629, 1244) | ❌ **坐标错误**（点到导航栏） |
+| 2 | 点 (629, 755) | ❌ 坐标仍错（截图缩放误导） |
+| 3 | uiautomator 定位后点 **(636, 1162)** | ✅ **成功** |
+
+**教训：Shark 界面的点击坐标必须用 `uiautomator dump` 实测，不能靠截图目测。**
+正确坐标：可点击容器 `[64,1067][1208,1258]`，中心点 **(636, 1162)**。
+
+### 本次踩的三个坑（均已修正文档）
+
+1. **`su_compat` 不能关** —— 关掉后完全失去 root 通道（详见上文）
+2. **`adb root` 不可用** —— production build 拒绝，唯一通道是 `su`
+3. **Shark 点击坐标要实测** —— 截图缩放会误导，必须 uiautomator
 
 ## 本次实测时间线（2026-11-29 01:13-01:16）
 

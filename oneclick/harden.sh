@@ -111,25 +111,28 @@ if [ -d /data/data/com.oppo.ctautoregist ]; then
     echo "  OK   cleared cached ICCID/IMSI"
 fi
 
-# ----------------------------------------------- 3. root hiding
+# ----------------------------------------------- 3. root channel check
 echo ""
-echo "=== [3/4] Root hiding (disable su_compat) ==="
-# su_compat creates /system/bin/su as a bind mount of /data/adb/ksud.
-# That file is world-readable and is the single cheapest root detection
-# signal an app can check. adb root (adb_root feature) does NOT depend on
-# it, so disabling su_compat keeps every workflow intact while removing
-# the leak.
-if [ -x /data/adb/ksud ]; then
-  /data/adb/ksud feature set su_compat 0 >/dev/null 2>&1 \
-    && echo "  OK   su_compat disabled" \
-    || echo "  WARN could not disable su_compat"
-  if [ -e /system/bin/su ]; then
-    echo "  WARN /system/bin/su still present (reboot to clear)"
-  else
-    echo "  OK   /system/bin/su gone"
-  fi
+echo "=== [3/4] Root channel check (su_compat must stay ENABLED) ==="
+# 2026-12-01 CORRECTION: an earlier version of this script disabled su_compat
+# to remove /system/bin/su. That was wrong on two counts:
+#
+#   1. /system/bin/su is NOT visible to apps. /system/bin is drwxr-x--x
+#      root:shell, so app UIDs can only traverse, not list. The su file
+#      itself is labelled ksu_file, which untrusted_app cannot read.
+#      Double isolation - there is nothing to hide.
+#
+#   2. adb root does NOT work on this device. It is a production build
+#      (ro.debuggable=0), so adbd refuses `adb root`. The only reason it
+#      ever worked was that the Shark exploit had already promoted adbd.
+#      After a reboot, /system/bin/su is the ONLY root channel.
+#
+# Therefore: never disable su_compat here. Only report its state.
+if [ -e /system/bin/su ]; then
+  echo "  OK   su_compat active (root channel available)"
 else
-  echo "  SKIP ksud not found"
+  echo "  WARN /system/bin/su missing - no root channel!"
+  echo "       Re-enable in KernelSU Manager > Settings > Classic SU command"
 fi
 
 # ------------------------------------------------------ 4. verify
@@ -147,7 +150,7 @@ echo -n "kernelsu.ko   : "
 grep -q kernelsu /proc/modules 2>/dev/null && echo "Live OK" || echo "NOT LOADED"
 
 echo -n "/system/bin/su: "
-[ -e /system/bin/su ] && echo "PRESENT (detectable)" || echo "absent OK"
+[ -e /system/bin/su ] && echo "PRESENT (root channel OK)" || echo "ABSENT - NO ROOT CHANNEL!"
 
 echo -n "disabled pkgs : "
 pm list packages -d 2>/dev/null | grep -cE "." | tr -d '\n'

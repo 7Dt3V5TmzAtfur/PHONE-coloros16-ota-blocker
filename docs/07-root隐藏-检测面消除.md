@@ -60,46 +60,99 @@ KernelSU 的功能开关（`ksud feature`）实测状态：
 [ENABLED]  su_compat (ID=0)       ← 就是它生成 /system/bin/su
 [ENABLED]  kernel_umount (ID=1)   ← 不用时自动卸载模块挂载
 [DISABLED] sulog (ID=2)
-[ENABLED]  adb_root (ID=3)        ← adb root 的依据
+[ENABLED]  adb_root (ID=3)        ← adbd 请求 root 的开关
 [ENABLED]  selinux_hide (ID=4)    ← 净化 App UID 的 selinux 查询
 [DISABLED] shell_su_adb_only (ID=6)
 ```
 
-关键判断：**`adb root` 不依赖 `su` 命令**。adbd 由 `adb_root` 功能直接以
-`u:r:ksu:s0` 上下文运行：
+### ⚠️⚠️ 致命误判修正（2026-12-01 重启测试后推翻）
+
+> **初版结论「关掉 su_compat 更安全」是错的，差点把设备锁死。以下为实测修正。**
+
+#### 错误 1：`/system/bin/su` 对 App 根本不可见
+
+初版认为「su 世界可读，是 App 检测 root 最廉价的一行 `stat`」。**实测推翻**：
 
 ```bash
-# 关闭 su_compat 之后
-adb shell id
-# uid=0(root) ... context=u:r:ksu:s0    ← 依然是 root，且不需要 su 命令
+# 用 setuidgid 降到各 uid 测试文件存在性
+uid 2000  (shell)  → VISIBLE     # adb shell 看得到
+uid 10000 (app)    → absent      # 普通 App 看不到
+uid 10123 (app)    → absent
+uid 10186 (app)    → absent
 ```
 
-### 操作
+**原因**：`/system/bin` 的权限是 `drwxr-x--x root shell`。
+
+| 身份 | /system/bin 权限 | 能否列出 su |
+|---|---|---|
+| `shell`（uid 2000） | `r-x`（同组） | ✅ 能 |
+| 普通 App（uid 1xxxx） | `--x`（仅可执行，不可列目录） | ❌ 不能 |
+
+再加上 `su` 的 SELinux 标签是 `ksu_file`，`untrusted_app` 域无 read 权限——
+**双重隔离**。初版是在 `su -c`（`u:r:ksu:s0`）下看的，那是 root 域的视角，不代表 App。
+
+#### 错误 2：`adb root` 在这台机器上**永远不可用**
+
+初版称「`adb root` 不依赖 `su`，关掉 su_compat 安全」。**实测推翻**：
 
 ```bash
-adb shell /data/adb/ksud feature set su_compat 0
-adb shell /data/adb/ksud feature list | grep su_compat   # → [DISABLED]
-adb shell ls /system/bin/su                              # → No such file or directory
+$ adb root
+adbd cannot run as root in production builds
+
+$ getprop ro.debuggable
+0
+$ getprop ro.build.type
+user
 ```
 
-**生效是即时的**，不需要重启。实测确认：
+这是 **production build**，adbd 拒绝以 root 运行。之前 `adb root` 能用，
+**是因为 Shark 攻击过程本身把 adbd 提到了 root**，不是 `adb_root` feature 的功劳。
+
+#### 后果：关掉 su_compat = 自锁
+
+重启后实测的完整链路：
 
 ```
-[DISABLED] su_compat (ID=0)
-ls: /system/bin/su: No such file or directory
-adb root 仍为 uid=0 ✅
+重启 → root 消失（LKM 内存加载）
+  → Shark 攻击成功 → kernelsu.ko 加载
+  → 但 adbd 仍是普通 shell（uid=2000）
+  → adb root → 被 production build 拒绝
+  → 唯一 root 通道：su_compat 提供的 /system/bin/su
+  → 关掉 su_compat    ⇒ 失去所有 root 通道
 ```
 
-### 副作用评估
+实测确认（重启后）：
 
-| 影响面 | 结论 |
-|---|---|
-| 一键包流程 | ✅ 无影响（全程用 `adb root`，从不用 `su`） |
-| 第三方 App 请求 root | ❌ 那些依赖传统 `su` 命令的 App 会失效 |
-| 重启后 | ✅ 保持关闭（写入内核 feature 配置） |
+```bash
+$ /data/adb/ksud feature set su_compat 0
+Feature 'su_compat' set to 0 (disabled)
+$ su -c id
+/system/bin/sh: su: inaccessible or not found      ← 通道没了
+$ adb root
+adbd cannot run as root in production builds        ← adb root 也进不去
+$ /data/adb/ksud -V
+/system/bin/sh: /data/adb/ksud: inaccessible or not found   ← ksud 也进不去
+```
 
-> **一键包已内置**：`oneclick/harden.sh` 第 3 步每次 root 恢复后自动执行，
-> 无需手动处理。
+恢复方法：在手机上打开 KernelSU 管理器 → 设置 → **传统 SU 命令支持** → 选择「启用（默认）」。
+
+### 正确结论
+
+**`su_compat` 必须保持「启用」。它既是 root 的生命线，又不构成实际泄漏。**
+
+| 选项 | 行为 | 推荐 |
+|---|---|---|
+| **启用（默认）** | `/system/bin/su` 存在，但仅 `shell` 组和 root 域可见 | ✅ **用这个** |
+| 禁用直到下次重启 | 本次关闭，重启恢复 | ⚠️ 关掉期间无 root 通道 |
+| 始终禁用 | 一直关闭 | ❌ **会自锁**，千万别选 |
+
+> 「重启后保持关闭」这句初版结论也是错的：实测重启后 `su_compat` 恢复为 **ENABLED**。
+> 这个设置不跨重启持久（除非选「始终禁用」）。
+
+### 一键包已修正
+
+`oneclick/harden.sh` 第 3 段**已删除**关闭 `su_compat` 的逻辑，改为只做检测与提示。
+详见 [docs/05](05-重启后快速恢复root.md)。
 
 ---
 

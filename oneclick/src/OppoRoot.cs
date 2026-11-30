@@ -342,12 +342,70 @@ namespace OppoRoot
             Ok("Shark app restarted");
         }
 
+        // Locate the "One-Click Jailbreak" row by dumping the UI hierarchy
+        // instead of hard-coding screen coordinates. Fixed coordinates broke
+        // on 2026-12-01: the row sits at y~1162, not 1244, and eyeballing a
+        // screenshot is unreliable because it is scaled.
+        // Returns "x y" or null.
+        static string FindJailbreakButton()
+        {
+            try
+            {
+                Sh("uiautomator dump /sdcard/_ksu_ui.xml", 30000);
+                var r = Adb("shell cat /sdcard/_ksu_ui.xml", 30000);
+                if (r.Code != 0 || string.IsNullOrEmpty(r.Out)) return null;
+
+                // Find text="一键越狱" then walk backwards to the enclosing
+                // clickable node and take its bounds centre.
+                int idx = r.Out.IndexOf("一键越狱");
+                if (idx < 0) return null;
+
+                int nodeStart = r.Out.LastIndexOf("<node", idx);
+                if (nodeStart < 0) return null;
+
+                // Scan backwards from the text node for clickable="true".
+                int searchEnd = nodeStart;
+                for (int hop = 0; hop < 6 && searchEnd > 0; hop++)
+                {
+                    int candStart = r.Out.LastIndexOf("<node", searchEnd - 1);
+                    if (candStart < 0) break;
+                    int candEnd = r.Out.IndexOf(">", candStart);
+                    if (candEnd < 0) break;
+                    string node = r.Out.Substring(candStart, candEnd - candStart);
+
+                    if (node.Contains("clickable=\"true\""))
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(
+                            node, @"bounds=""\[(\d+),(\d+)\]\[(\d+),(\d+)\]""");
+                        if (m.Success)
+                        {
+                            int x = (int.Parse(m.Groups[1].Value) + int.Parse(m.Groups[3].Value)) / 2;
+                            int y = (int.Parse(m.Groups[2].Value) + int.Parse(m.Groups[4].Value)) / 2;
+                            return x + " " + y;
+                        }
+                    }
+                    searchEnd = candStart;
+                }
+            }
+            catch { }
+            return null;
+        }
+
         static bool Step6_Jailbreak()
         {
             Head("Triggering jailbreak...");
-            Info("Tapping 'One-Click Jailbreak' at screen (629, 1244)");
             Info("A black screen for 10-60 s is NORMAL (race stage).");
             Console.WriteLine();
+
+            // Resolve the button position from the live UI tree.
+            string pos = FindJailbreakButton();
+            if (pos != null)
+                Info("Located 'One-Click Jailbreak' at (" + pos + ")");
+            else
+            {
+                pos = "636 1162";   // measured on PYC110, ColorOS 16.1
+                Warn("UI dump failed; falling back to (" + pos + ")");
+            }
 
             // try up to 3 rounds
             for (int round = 1; round <= 3; round++)
@@ -360,9 +418,12 @@ namespace OppoRoot
                     Thread.Sleep(2000);
                     Sh("monkey -p " + SharkPkg + " -c android.intent.category.LAUNCHER 1", 60000);
                     Thread.Sleep(6000);
+                    // Re-resolve after restart: layout may have shifted.
+                    string again = FindJailbreakButton();
+                    if (again != null) pos = again;
                 }
 
-                Sh("input tap 629 1244", 30000);
+                Sh("input tap " + pos, 30000);
 
                 // wait up to 90 s for root
                 for (int i = 0; i < 18; i++)
