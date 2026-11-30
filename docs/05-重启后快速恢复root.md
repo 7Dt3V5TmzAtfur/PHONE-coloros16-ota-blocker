@@ -54,6 +54,41 @@ adb shell pm list packages -d | grep -cE .    # 应仍为 29
 - **不需要**重装任何 APK（两个必需 APK 均已安装）
 - **不需要**重做 28 项包禁用（持久化已实测验证）
 
+## 重启后会自动恢复的一项：关掉 su_compat
+
+KernelSU 的 `su_compat` 功能会把 `/data/adb/ksud` 以 bind mount 方式映射成
+`/system/bin/su`（同一个 inode，4990848 字节，权限 `-rwxr-xr-x`，**全世界可读**）。
+这是 App 检测 root 最廉价的一行 `stat`：
+
+```bash
+# 普通 App 视角（无需任何权限）
+ls /system/bin/su     # 存在 → 判定为已 root
+```
+
+而 `adb root`（`adb_root` 功能）**不依赖 `su` 命令** —— 它由 adbd 直接以
+`u:r:ksu:s0` 上下文运行。所以关掉 `su_compat` 不影响一键包的任何流程。
+
+一键包的 `harden.sh` 第 3 步会在每次 root 恢复后自动关闭：
+
+```bash
+/data/adb/ksud feature set su_compat 0
+```
+
+生效后 `/system/bin/su` 立即消失，无需重启。手动核对：
+
+```bash
+adb shell /data/adb/ksud feature list | grep su_compat   # 应为 [DISABLED]
+adb shell ls /system/bin/su                              # 应为 No such file
+```
+
+### ⛔ 不要做的事：`stop adbd`
+
+**本机实测两次**：执行 `stop adbd; start adbd` 会让 USB 调试彻底断开，
+Windows 侧 adb server 无法自动重连，**必须物理插拔数据线**才能恢复。
+
+想让 adbd 回到非 root 模式，正确做法是直接重启手机（重启后 adbd 默认非 root），
+不要在线 stop/start adbd。`harden.sh` 顶部已加注释警告。
+
 ## 本次实测时间线（2026-11-29 01:13-01:16）
 
 | 时刻 | 事件 |
