@@ -87,7 +87,7 @@ v-id 按上传时间线性推进（约 300-800 个/天），可按日期区间�
 | 旧 profile（mm_struct=1280）+ App 模式 | CPU 2,3 | **唯一存活轮**：futex 碰撞稳定建立（~700ms/轮），KernelSnitch mm_struct 泄漏 98% 返回 0xffffffffffffffff；唯一成功值派生的页验证被拒（`even byte over selinux_state.initialized`）→ W1 1-4/15 全败 → exit 137（240s 超时自杀） |
 | 修正 profile（960）+ **Shizuku 模式**（shell uid，跳过 seccomp bypass） | CPU 2,3 / 0,1 | panic（秒级，日志全零——crash 前无写入落盘） |
 
-**结论**：原语真实（检测器 + 攻击双重 panic 实证）、竞态命中、profile 精确——但「corruption → panic」与「corruption → 泄漏饥饿」的二相性表明**收尾流水线需要作者级 SM8550/荣耀 5.10.136 专属适配**（与 OPPO SM4850 的结局同构）。完整遥测已整理进 issue 草稿：[honor-issue-draft.md](../vs2/honor-issue-draft.md)（含给作者的 4 个具体问题），发布到 HOneClick/LSPrivilege issues 后即可获得针对性调优。
+**结论**：原语真实（检测器 + 攻击双重 panic 实证）、竞态命中、profile 精确——但「corruption → panic」与「corruption → 泄漏饥饿」的二相性表明**收尾流水线需要作者级 SM8550/荣耀 5.10.136 专属适配**（与 OPPO SM4850 的结局同构）。给作者的适配请求（设备信息 / 三源验证 profile / 逐次攻击遥测 / 4 个具体问题）需发到 HOneClick 或 LSPrivilege issues 才能获得针对性调优；本文第四节即为该请求的完整数据源。
 
 ### 实操坑位备忘
 
